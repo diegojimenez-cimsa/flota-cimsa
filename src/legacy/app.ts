@@ -28,8 +28,8 @@ const TIPOS=['Camioneta','Camión','Auto','Utilitario','Acoplado / Semi'];
 const CL_LIV=['B1','B2','C1','C2','C3','D1','D2','D3','D4','E1','E2','E3'],CL_CAM=['C1','C2','C3','E1','E2','E3'];
 const TINF=['Exceso de velocidad','Mal estacionamiento','Uso del celular','Maniobra imprudente','Alcoholemia','Luces reglamentarias','Cinturón de seguridad','Semáforo en rojo','Ingreso a zona prohibida','Otra'];
 const F={
-vehiculos:[{k:'movil',l:'Móvil N°',t:'num'},{k:'patente',l:'Patente',r:1},{k:'modelo',l:'Modelo',r:1},{k:'tipo',l:'Tipo',t:'sel',o:TIPOS,r:1},{k:'motor',l:'Motor'},{k:'traccion',l:'Tracción',t:'sel',o:['4x2','4x4','—']},{k:'anio',l:'Año',t:'num'},{k:'km',l:'Km actual',t:'num'},{k:'carroceria',l:'Estado de carrocería',t:'sel',o:['Sin golpes','Pocos golpes','Varios golpes']},{k:'estado',l:'Estado',t:'sel',o:['Activo','En taller','Fuera de servicio','Baja'],r:1},{k:'clases',l:'Clases de licencia que la habilitan (separadas por coma)',t:'tags',w:1},{k:'valorUSD',l:'Valor mensual de mercado (US$) para imputación',t:'num'},{k:'intervalo',l:'Intervalo de service (km)',t:'num'},{k:'vtv',l:'Vencimiento VTV',t:'date'},{k:'seguro',l:'Vencimiento seguro',t:'date'},{k:'poliza',l:'Aseguradora / póliza'},{k:'matafuego',l:'Vencimiento matafuego',t:'date'},{k:'ruta',l:'Tarjeta RUTA'},{k:'peaje',l:'Pase de peaje'},{k:'obs',l:'Observaciones',t:'area'}],
-personas:[{k:'nombre',l:'Apellido y nombre',r:1},{k:'dni',l:'DNI'},{k:'rol',l:'Rol',t:'sel',o:['Camionero','Conductor de camioneta','Otro'],r:1},{k:'clases',l:'Licencia de conducir: clases (separadas por coma, ej.: B1, C1)',t:'tags',r:1},{k:'licVto',l:'Vencimiento de licencia',t:'date',r:1}],
+vehiculos:[{k:'movil',l:'Móvil N°',t:'num'},{k:'patente',l:'Patente',r:1},{k:'modelo',l:'Modelo',r:1},{k:'tipo',l:'Tipo',t:'sel',o:TIPOS,r:1},{k:'motor',l:'Motor'},{k:'traccion',l:'Tracción',t:'sel',o:['4x2','4x4','—']},{k:'anio',l:'Año',t:'num'},{k:'km',l:'Km actual',t:'num'},{k:'carroceria',l:'Estado de carrocería',t:'sel',o:['Sin golpes','Pocos golpes','Varios golpes']},{k:'estado',l:'Estado',t:'sel',o:['Activo','En taller','Fuera de servicio','Baja'],r:1},{k:'clases',l:'Clases de licencia que la habilitan',t:'tags',w:1},{k:'valorUSD',l:'Valor mensual de mercado (US$) para imputación',t:'num'},{k:'intervalo',l:'Intervalo de service (km)',t:'num'},{k:'vtv',l:'Vencimiento VTV',t:'date'},{k:'seguro',l:'Vencimiento seguro',t:'date'},{k:'poliza',l:'Aseguradora / póliza'},{k:'matafuego',l:'Vencimiento matafuego',t:'date'},{k:'ruta',l:'Tarjeta RUTA'},{k:'peaje',l:'Pase de peaje'},{k:'obs',l:'Observaciones',t:'area'}],
+personas:[{k:'nombre',l:'Apellido y nombre',r:1},{k:'dni',l:'DNI'},{k:'rol',l:'Rol',t:'sel',o:['Camionero','Conductor de camioneta','Otro'],r:1},{k:'clases',l:'Licencia de conducir: clases',t:'tags',r:1},{k:'licVto',l:'Vencimiento de licencia',t:'date',r:1}],
 entregas:[{k:'fecha',l:'Fecha de entrega',t:'date',r:1},{k:'vehiculo',l:'Vehículo',t:'veh',r:1},{k:'persona',l:'Conductor',t:'per',r:1},{k:'cc',l:'Centro de costo (CC)',t:'cc'},{k:'obra',l:'Obra'},{k:'responsable',l:'Responsable de obra'},{k:'kmEntrega',l:'Km al entregar',t:'num'},{k:'fri91',l:'FRI-91 de entrega completo',t:'bool'},{k:'fechaDev',l:'Fecha de devolución',t:'date'},{k:'kmDev',l:'Km al devolver',t:'num'},{k:'fri19',l:'FRI-91 de devolución completo',t:'bool'},{k:'fotos',l:'5 fotos (frente, trasera, laterales, tablero)',t:'bool'},{k:'mail',l:'Mail enviado a obra y responsable',t:'bool'},{k:'obs',l:'Daños / observaciones',t:'area'},{k:'excepcion',l:'Excepción autorizada (motivo)',t:'area'}],
 desvios:[{k:'fecha',l:'Fecha de detección',t:'date',r:1},{k:'vehiculo',l:'Vehículo',t:'veh',r:1},{k:'persona',l:'Conductor que tenía la unidad',t:'per'},{k:'origen',l:'Origen',t:'sel',o:['FRI-91 de devolución','FRI-91 de entrega','Otro'],r:1},{k:'estado',l:'Estado',t:'sel',o:['Abierto','En seguimiento','Cerrado'],r:1},{k:'detalle',l:'Qué se detectó',t:'area',r:1},{k:'accion',l:'Acción a tomar',t:'sel',o:['Reparar','Reponer elemento','Descontar al usuario','Reclamar al seguro','Sin acción']},{k:'responsable',l:'Responsable del seguimiento'},{k:'compromiso',l:'Fecha comprometida',t:'date'},{k:'costo',l:'Costo ($)',t:'num'},{k:'imputado',l:'Costo imputado a',t:'sel',o:['Obra','Usuario','Seguro','Empresa']},{k:'cierre',l:'Fecha de cierre',t:'date'},{k:'resultado',l:'Resultado / cierre',t:'area'}],
 viajes:[{k:'fecha',l:'Fecha del viaje',t:'date',r:1},{k:'vehiculo',l:'Camión',t:'cam',r:1},{k:'detalle',l:'Configuración (ej.: 7 m, c/semirremolque 14 m + hidro)'},{k:'persona',l:'Chofer',t:'per'},{k:'solicitante',l:'Solicitante'},{k:'cc',l:'Centro de costo (CC)',t:'cc',r:1},{k:'obra',l:'Obra / destino'},{k:'km',l:'Kilómetros del recorrido',t:'num'},{k:'valor',l:'Valor a imputar ($)',t:'num',r:1},{k:'obs',l:'Observaciones',t:'area'}],
@@ -138,8 +138,8 @@ const perSorted=()=>[...S.personas].sort((a,b)=>String(a.nombre).localeCompare(b
 function vEntregar(m){let F91=null;m.innerHTML=`<div class="two"><section><h2>Entregar un vehículo</h2>
  <p class="status" style="margin-top:-6px">Elegí la unidad y el conductor: la app controla si está en condiciones antes de registrar la entrega.</p>
  <div class="grid">
- <label class="f wide">Vehículo<select id="eV">${opts(vehSorted().filter(v=>v.estado!=='Baja'),'',vLong,'Elegir vehículo…')}</select></label>
- <label class="f wide">Conductor<select id="eP">${opts(perSorted(),'',p=>p.nombre+' · '+(p.rol||''),'Elegir conductor…')}</select></label>
+ <label class="f wide">Vehículo<select id="eV" class="sel-ic sel-veh">${opts(vehSorted().filter(v=>v.estado!=='Baja'),'',vLong,'Elegir vehículo…')}</select></label>
+ <label class="f wide">Conductor<select id="eP" class="sel-ic sel-per">${opts(perSorted(),'',p=>p.nombre+' · '+(p.rol||''),'Elegir conductor…')}</select></label>
  <label class="f">Fecha<input type="date" id="eF" value="${today()}"></label>
  <label class="f">Km al entregar<input type="number" id="eK" inputmode="numeric"></label>
  <label class="f">Centro de costo (CC)<input id="eC" list="ccdl" inputmode="numeric" placeholder="Ej.: 8522">${ccList()}<span class="hint" id="eCh"></span></label>
@@ -282,8 +282,16 @@ function hRegistro(el,tabla,col,id){if(!el)return;el.ontoggle=async()=>{if(!el.o
  catch(e){box.innerHTML='<p class="status">No se pudo leer el historial: '+esc(e.message||e)+'</p>';delete el.dataset.ok}}}
 
 /* ---------- formularios ---------- */
-const dlg=$('#dlg');$('#dclose').onclick=()=>dlg.close();dlg.addEventListener('close',()=>setTimeout(refresh,0));
+const dlg=$('#dlg');$('#dclose').onclick=()=>dlg.close();
+/* el formulario de alta/edición usa el diálogo como panel lateral; al cerrarse vuelve a ser la ventana común (FRI-91, devolución) */
+function dlgComun(){dlg.classList.remove('panel');$('#dmeta').innerHTML='';$('#dacc').innerHTML='';const t=$('#dtabs');t.hidden=true;t.innerHTML='';const x=$('#dclose');x.textContent='Cerrar';x.removeAttribute('aria-label');const fm=$('#dform');fm.oninput=null;fm.onchange=null}
+dlg.addEventListener('close',()=>{if(!dlg.open)dlgComun();setTimeout(refresh,0)});
+const req=f=>f.r?' <span class="req" aria-hidden="true">*</span>':'';
 function field(f,val){const id='f_'+f.k;const w=f.w||f.t==='area'?' wide':'';
+ /* estado: botones en lugar de lista (el valor queda en un campo oculto con el mismo id) */
+ if(f.t==='sel'&&f.k==='estado'&&f.o.length<=4)return`<div class="f wide"><span id="lb_${f.k}">${esc(f.l)}${req(f)}</span><input type="hidden" id="${id}" value="${esc(val||'')}"><span class="seg seg-f" role="radiogroup" aria-labelledby="lb_${f.k}">${f.o.map(o=>`<label><input type="radio" name="segf_${f.k}" value="${esc(o)}" ${o===val?'checked':''}><span>${esc(o)}</span></label>`).join('')}</span></div>`;
+ /* clases de licencia: etiquetas que se agregan y se quitan */
+ if(f.t==='tags')return`<div class="f${w}"><span id="lb_${f.k}">${esc(f.l)}${req(f)}</span><input type="hidden" id="${id}" value="${esc((val||[]).join(', '))}"><div class="tags" data-for="${id}"><input class="tag-in" aria-labelledby="lb_${f.k}" placeholder="+ Agregar clase" autocapitalize="characters"></div></div>`;
  if(f.t==='bool')return`<label class="f chk${w}"><input type="checkbox" id="${id}" ${val?'checked':''}> ${esc(f.l)}</label>`;
  let inp;if(f.t==='sel')inp=`<select id="${id}">${(f.r?'':'<option value=""></option>')+f.o.filter(o=>o!=='').map(o=>`<option ${o===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
  else if(f.t==='veh')inp=`<select id="${id}">${opts(vehSorted(),val,vLong,'Elegir…')}</select>`;
@@ -292,22 +300,78 @@ function field(f,val){const id='f_'+f.k;const w=f.w||f.t==='area'?' wide':'';
  else if(f.t==='cc')inp=`<input id="${id}" list="ccdl" inputmode="numeric" value="${esc(val)}">${ccList()}<span class="hint" id="hint_cc">${esc(ccName(val))}</span>`;
  else if(f.t==='area')inp=`<textarea id="${id}">${esc(val)}</textarea>`;
  else inp=`<input id="${id}" type="${f.t==='num'?'number':f.t==='date'?'date':'text'}" value="${esc(f.t==='tags'?(val||[]).join(', '):val)}">`;
- return`<label class="f${w}">${esc(f.l)}${f.r?' *':''}${inp}${f.t==='per'?`<span class="hint" id="hint_${f.k}"></span>`:''}</label>`}
+ return`<label class="f${w}"><span>${esc(f.l)}${req(f)}</span>${inp}${f.t==='per'?`<span class="hint" id="hint_${f.k}"></span>`:''}</label>`}
 function readForm(c){const o={};for(const f of F[c]){const el=$('#f_'+f.k);if(f.t==='bool')o[f.k]=el.checked;else if(f.t==='num')o[f.k]=el.value===''?null:+el.value;else if(f.t==='tags')o[f.k]=el.value.split(/[,;]/).map(s=>s.trim().toUpperCase()).filter(Boolean);else o[f.k]=el.value.trim()}return o}
-function openForm(c,d){const fs=F[c];$('#dtitle').textContent=(d?'Editar ':'Agregar ')+NAMES[c];
- $('#dbody').innerHTML=`<div class="grid">${fs.map(f=>field(f,d?d[f.k]:(f.k==='fecha'?today():f.k==='estado'?f.o[0]:''))).join('')}</div>${c==='personas'&&d?`<div id="pchk" style="margin-top:14px"></div>`:''}${c==='desvios'?`<h3 style="margin-top:18px">Seguimiento</h3>${(d?.seg||[]).length?`<ul class="list">${d.seg.map(x=>`<li><span class="who">${fd(x.fecha)}</span><span style="white-space:pre-line">${esc(x.nota)}</span></li>`).join('')}</ul>`:'<p class="status">Todavía no hay notas.</p>'}<label class="f" style="margin-top:10px">Agregar nota de seguimiento (queda con la fecha de hoy)<textarea id="segNew" placeholder="Ej.: se pidió presupuesto al taller; se descuenta en la liquidación de diciembre"></textarea></label>${d?.entrega?`<p style="margin-top:10px"><button type="button" class="sec sm" id="segFri">Ver FRI-91 de esa entrega</button></p>`:''}`:''}`;
+/* pestañas de cada formulario; las colecciones que no figuran van en una sola página */
+const FTABS={vehiculos:[['Datos',['movil','patente','modelo','tipo','motor','traccion','anio','estado','km','intervalo','carroceria','clases','valorUSD']],['Vencimientos',['vtv','seguro','poliza','matafuego']],['Documentación',['ruta','peaje']],['Notas',['obs']]],
+ entregas:[['Entrega',['fecha','vehiculo','persona','cc','obra','responsable','kmEntrega','fri91']],['Devolución',['fechaDev','kmDev','fri19','fotos','mail']],['Notas',['obs','excepcion']]],
+ desvios:[['Detección',['fecha','vehiculo','persona','origen','estado','detalle']],['Seguimiento',['accion','responsable','compromiso','costo','imputado','cierre','resultado','+seg']]],
+ infracciones:[['Infracción',['fecha','vehiculo','persona','tipo','origen','monto']],['Sanción',['sancion','suspHasta','descontar','rrhh','obs']]],
+ siniestros:[['Siniestro',['fecha','vehiculo','persona','obra','estado','lugar','descripcion']],['Gestión',['fechaDen','notificado','nro','costo','malUso','imputado','obs']]]};
+const IC_X='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',IC_DEL='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>';
+const nivelEstado=e=>/^(Activo|Cerrado)$/.test(e)?'ok':/^(En taller|En seguimiento|En reparación)$/.test(e)?'warn':/^(Fuera de servicio|Abierto)$/.test(e)?'bad':'info';
+/* encabezado del panel: qué registro es y cómo está */
+function cabecera(c,d){const nom=NAMES[c][0].toUpperCase()+NAMES[c].slice(1);if(!d)return{k:nom,t:'Agregar '+NAMES[c],s:'',chips:[]};
+ const v=veh(d.vehiculo),ch=[];let t=vName(v),sub='',chapa='';
+ if(c==='vehiculos'){chapa=d.patente||'';t=d.movil?'Móvil N° '+d.movil:(d.modelo||'Vehículo');sub=[d.modelo,[d.tipo,d.traccion&&d.traccion!=='—'?d.traccion:''].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  if(d.estado)ch.push([nivelEstado(d.estado),d.estado]);if(d.estado==='Activo')ch.push(['info',openEnt(d.id).length?'Entregada':'Disponible']);const al=vehAlerts(d)[0];if(al)ch.push([al.l,al.m])}
+ else if(c==='personas'){t=d.nombre||'Persona';sub=[d.rol,d.dni?'DNI '+d.dni:''].filter(Boolean).join(' · ');const k=perCheck(d);ch.push(k.ok?['ok','Habilitado para manejar']:['bad','No habilitado'])}
+ else if(c==='entregas'){sub=(pName(d.persona)||'Sin conductor')+' · desde el '+fd(d.fecha)+(d.fechaDev?' · devuelta el '+fd(d.fechaDev):'');const[l,x]=entEstado(d);ch.push([l,x])}
+ else if(c==='desvios'){sub='Detectado el '+fd(d.fecha)+(d.responsable?' · '+d.responsable:'');ch.push([d.estado==='Cerrado'?'ok':desVenc(d)?'bad':'warn',d.estado||'Abierto'])}
+ else if(c==='viajes'){sub=fd(d.fecha)+(d.obra?' · '+d.obra:'')}
+ else if(c==='service'){sub=[d.tipo,fd(d.fecha),d.taller].filter(Boolean).join(' · ')}
+ else if(c==='infracciones'){t=pName(d.persona)||vName(v);sub=[d.tipo,fd(d.fecha),pName(d.persona)?vName(v):''].filter(Boolean).join(' · ');ch.push(d.sancion?['ok','Sanción: '+d.sancion.toLowerCase()]:['warn','Sin sanción aplicada'])}
+ else if(c==='siniestros'){sub=[fd(d.fecha),d.lugar].filter(Boolean).join(' · ');if(d.estado)ch.push([nivelEstado(d.estado),d.estado])}
+ return{k:'Editar '+NAMES[c],t,s:sub,chapa,chips:ch}}
+function openForm(c,d){const fs=F[c];dlgComun();dlg.classList.add('panel');
+ const cab=cabecera(c,d);
+ $('#dtitle').innerHTML=`<span class="dk">${esc(cab.k)}</span><span class="dtt">${cab.chapa?`<span class="chapa">${esc(cab.chapa)}</span>`:''}<span><b>${esc(cab.t)}</b>${cab.s?`<small>${esc(cab.s)}</small>`:''}</span></span>`;
+ $('#dmeta').innerHTML=cab.chips.map(([l,x])=>B(l,x)).join('');
+ const x=$('#dclose');x.innerHTML=IC_X;x.setAttribute('aria-label','Cerrar');
+ if(d&&canDel)$('#dacc').innerHTML=`<button type="button" class="dh-del" id="dDel" title="Eliminar">${IC_DEL}<span>Eliminar</span></button>`;
+ const ini=f=>d?d[f.k]:(f.k==='fecha'?today():f.k==='estado'?f.o[0]:'');
+ const segHTML=c==='desvios'?`<h3 style="margin-top:18px">Seguimiento</h3>${(d?.seg||[]).length?`<ul class="list">${d.seg.map(x=>`<li><span class="who">${fd(x.fecha)}</span><span style="white-space:pre-line">${esc(x.nota)}</span></li>`).join('')}</ul>`:'<p class="status">Todavía no hay notas.</p>'}<label class="f" style="margin-top:10px">Agregar nota de seguimiento (queda con la fecha de hoy)<textarea id="segNew" placeholder="Ej.: se pidió presupuesto al taller; se descuenta en la liquidación de diciembre"></textarea></label>${d?.entrega?`<p style="margin-top:10px"><button type="button" class="sec sm" id="segFri">Ver FRI-91 de esa entrega</button></p>`:''}`:'';
+ /* páginas: las de FTABS (lo que no esté listado va a la primera) y, al editar, el historial */
+ let pags=FTABS[c]?FTABS[c].map(([n,ks])=>[n,[...ks]]):[[null,fs.map(f=>f.k)]];
+ const listados=new Set(pags.flatMap(p=>p[1]));fs.filter(f=>!listados.has(f.k)).forEach(f=>pags[0][1].push(f.k));
+ const paneHTML=ks=>{const campos=ks.filter(k=>k!=='+seg').map(k=>fs.find(f=>f.k===k)).filter(Boolean);return`<div class="grid">${campos.map(f=>field(f,ini(f))).join('')}</div>${ks.includes('+seg')?segHTML:''}`};
+ const conTabs=!!FTABS[c];
+ if(conTabs&&d)pags.push(['Historial',[]]);
+ $('#dbody').innerHTML=pags.map(([n,ks],i)=>`<div class="dpane" id="dp${i}"${conTabs?` role="tabpanel" aria-labelledby="dt${i}"${i?' hidden':''}`:''}>${n==='Historial'?'':paneHTML(ks)}${!conTabs&&c==='desvios'?segHTML:''}</div>`).join('')+(c==='personas'&&d?`<div id="pchk" style="margin-top:14px"></div>`:'');
+ /* vencimientos que piden atención, para el número de la pestaña */
+ const nVto=c==='vehiculos'&&d?['vtv','seguro','matafuego'].filter(k=>dchk(k,d[k])).length:0;
+ const tabs=$('#dtabs');
+ const irTab=i=>{tabs.querySelectorAll('[role=tab]').forEach((b,j)=>{b.setAttribute('aria-selected',String(i===j));b.tabIndex=i===j?0:-1});$('#dbody').querySelectorAll('.dpane').forEach((p,j)=>p.hidden=i!==j);$('#dbody').scrollTop=0;
+  const ph=$('#dp'+i);if(pags[i][0]==='Historial'&&!ph.dataset.ok){ph.dataset.ok=1;ph.innerHTML=hBloque();const det=ph.querySelector('details');hRegistro(det,'flota_docs',c,d.id);det.open=true}};
+ if(conTabs){tabs.hidden=false;tabs.innerHTML=pags.map(([n],i)=>`<button type="button" role="tab" id="dt${i}" aria-controls="dp${i}" aria-selected="${i===0}" tabindex="${i?-1:0}">${esc(n)}${n==='Vencimientos'&&nVto?`<span class="cnt" title="${nVto} para revisar">${nVto}</span>`:''}</button>`).join('');
+  tabs.querySelectorAll('[role=tab]').forEach((b,i)=>{b.onclick=()=>irTab(i);b.onkeydown=e=>{const n=pags.length;let j=null;if(e.key==='ArrowRight')j=(i+1)%n;else if(e.key==='ArrowLeft')j=(i-1+n)%n;else if(e.key==='Home')j=0;else if(e.key==='End')j=n-1;if(j!=null){e.preventDefault();irTab(j);$('#dt'+j).focus()}}})}
  /* viajes de camión: cálculo opcional con las tarifas del cotizador (src/lib/cotizadorForm.ts) */
  const COT=c==='viajes'?montarCotizador({sb:SB,root:$('#dbody'),guardado:d?.cot,fecha:$('#f_fecha'),km:$('#f_km'),valor:$('#f_valor'),detalle:$('#f_detalle'),soloLectura:!canWrite}):null;
- if(d){$('#dbody').insertAdjacentHTML('beforeend',hBloque());hRegistro($('#dbody .hist'),'flota_docs',c,d.id)}
- $('#dfoot').innerHTML=`${d&&canDel?'<button type="button" class="sec del" id="dDel">Eliminar</button>':''}<button type="button" class="sec" id="dCan">Cancelar</button><button type="button" id="dOk" ${canWrite?'':'disabled'}>Guardar</button>`;
+ if(d&&!conTabs){$('#dbody').insertAdjacentHTML('beforeend',hBloque());hRegistro($('#dbody .hist'),'flota_docs',c,d.id)}
+ $('#dfoot').innerHTML=`<span class="dcambios" id="dCamb" aria-live="polite"></span><button type="button" class="sec" id="dCan">Cancelar</button><button type="button" id="dOk" ${canWrite?'':'disabled'}>Guardar</button>`;
+ /* estado con botones: copia la elección al campo oculto y avisa como si fuera la lista */
+ $('#dbody').querySelectorAll('.seg-f input').forEach(r=>r.onchange=()=>{const hdn=$('#f_'+r.name.slice(5));hdn.value=r.value;hdn.dispatchEvent(new Event('change'))});
+ /* etiquetas de licencia */
+ $('#dbody').querySelectorAll('.tags').forEach(box=>{const hdn=$('#'+box.dataset.for),inp=box.querySelector('.tag-in');
+  const lista=()=>hdn.value.split(/[,;]/).map(t=>t.trim().toUpperCase()).filter(Boolean);
+  const pinta=()=>{box.querySelectorAll('.tag').forEach(t=>t.remove());inp.insertAdjacentHTML('beforebegin',lista().map(t=>`<span class="tag">${esc(t)}<button type="button" aria-label="Quitar ${esc(t)}" data-t="${esc(t)}">×</button></span>`).join(''))};
+  const fijar=l=>{hdn.value=[...new Set(l)].join(', ');pinta();$('#dform').dispatchEvent(new Event('input'))};
+  const agrega=()=>{const n=inp.value.split(/[,;\s]+/).map(t=>t.trim().toUpperCase()).filter(Boolean);if(n.length)fijar([...lista(),...n]);inp.value=''};
+  inp.onkeydown=e=>{if(e.key==='Enter'||e.key===','){e.preventDefault();agrega()}else if(e.key==='Backspace'&&!inp.value){const l=lista();l.pop();fijar(l)}};inp.onblur=agrega;
+  box.onclick=e=>{const b=e.target.closest('[data-t]');if(b){fijar(lista().filter(t=>t!==b.dataset.t));inp.focus()}else if(e.target===box)inp.focus()};pinta()});
  if(c==='personas'&&d){const k=perCheck(d);$('#pchk').innerHTML=`<div class="check ${k.ok?'ok':'bad'}" style="margin:0"><div class="verdict" style="font-size:22px">${k.ok?'Habilitado para manejar':'No habilitado'}</div><ul>${k.bad.map(x=>`<li>${B('bad','No')} ${esc(x)}</li>`).join('')}${k.warn.map(x=>`<li>${B('warn','Ojo')} ${esc(x)}</li>`).join('')}</ul></div>`}
  if(c==='viajes'){const ph=()=>{const p=per($('#f_persona').value),v=veh($('#f_vehiculo').value);if(!p){$('#hint_persona').textContent='';return}const k=perCheck(p,v,$('#f_fecha').value||today());$('#hint_persona').textContent=k.ok?'Chofer habilitado'+(k.warn.length?' · '+k.warn.join(' · '):''):'NO habilitado: '+k.bad.join(' · ')};['f_persona','f_vehiculo','f_fecha'].forEach(i=>$('#'+i).addEventListener('change',ph));ph()}
  if(c==='desvios'){const st=$('#f_estado');st.addEventListener('change',()=>{if(st.value==='Cerrado'&&!$('#f_cierre').value)$('#f_cierre').value=today()});const bf=$('#segFri');if(bf)bf.onclick=()=>{const e=S.entregas.find(x=>x.id===d.entrega);if(e){dlg.close();setTimeout(()=>viewFri(e),50)}}}
  if(c==='entregas'||c==='viajes'){const cc=$('#f_cc');cc.oninput=()=>{$('#hint_cc').textContent=ccName(cc.value.trim());const x=CECOS.find(k=>String(k[0])===cc.value.trim());if(x&&!$('#f_obra').value)$('#f_obra').value=x[0]+' - '+x[1]}}
  if(c==='infracciones'||c==='siniestros'){const auto=()=>{const v=$('#f_vehiculo').value,f=$('#f_fecha').value;const w=v&&f?whoHad(v,f):'';$('#hint_persona').textContent=v&&f?(w?'Según entregas: '+pName(w):'No hay entrega registrada para esa unidad en esa fecha'):'';if(w&&(!$('#f_persona').value||$('#f_persona').dataset.auto)){$('#f_persona').value=w;$('#f_persona').dataset.auto=1}};$('#f_vehiculo').onchange=auto;$('#f_fecha').onchange=auto;$('#f_persona').onchange=()=>delete $('#f_persona').dataset.auto;if(!d)$('#f_persona').dataset.auto=1;auto()}
  $('#dCan').onclick=()=>dlg.close();
- const del=$('#dDel');if(del)del.onclick=async()=>{if(del.dataset.s){try{await DB.doc(c+'/'+d.id).delete();dlg.close();toast('Eliminado')}catch(e){toast('No se pudo eliminar')}}else{del.dataset.s=1;del.textContent='Confirmar: eliminar';del.className='danger del'}};
- $('#dOk').onclick=async()=>{const o=readForm(c);if(COT){const q=COT.leer();if(!q.ok){toast(q.error);return}o.cot=q.cot;if(q.cot)o.valor=q.cot.total}const miss=fs.filter(f=>f.r&&(o[f.k]===''||o[f.k]==null));if(miss.length){toast('Falta: '+miss.map(f=>f.l).join(', '));return}
+ const del=$('#dDel');if(del)del.onclick=async()=>{if(del.dataset.s){try{await DB.doc(c+'/'+d.id).delete();dlg.close();toast('Eliminado')}catch(e){toast('No se pudo eliminar')}}else{del.dataset.s=1;del.querySelector('span').textContent='Confirmar: eliminar';del.classList.add('conf')}};
+ /* cambios sin guardar: compara con lo que había al abrir */
+ const base=readForm(c),camb=$('#dCamb');
+ const cuenta=()=>{const o=readForm(c);let n=Object.keys(o).filter(k=>JSON.stringify(o[k]??'')!==JSON.stringify(base[k]??'')).length;if($('#segNew')?.value.trim())n++;camb.textContent=n?(n===1?'1 cambio sin guardar':n+' cambios sin guardar'):''};
+ $('#dform').oninput=cuenta;$('#dform').onchange=cuenta;
+ $('#dOk').onclick=async()=>{const o=readForm(c);if(COT){const q=COT.leer();if(!q.ok){toast(q.error);return}o.cot=q.cot;if(q.cot)o.valor=q.cot.total}const miss=fs.filter(f=>f.r&&(o[f.k]===''||o[f.k]==null||(Array.isArray(o[f.k])&&!o[f.k].length&&c==='personas')));
+  if(miss.length){toast('Falta: '+miss.map(f=>f.l).join(', '));const i=pags.findIndex(p=>p[1].includes(miss[0].k));if(conTabs&&i>=0)irTab(i);return}
   if(c==='desvios'){if(o.estado==='Cerrado'&&!o.cierre)o.cierre=today();o.entrega=d?.entrega||'';const n=$('#segNew').value.trim();o.seg=[...(d?.seg||[]),...(n?[{fecha:today(),nota:n}]:[])];if(d&&d.estado!==o.estado)o.seg.push({fecha:today(),nota:'Estado: '+(d.estado||'—')+' → '+o.estado})}
   if(c==='vehiculos'){o.patente=o.patente.toUpperCase().replace(/\s/g,'');if(!o.clases.length)o.clases=o.tipo==='Camión'||o.tipo==='Acoplado / Semi'?CL_CAM:CL_LIV}
   try{$('#dOk').disabled=true;if(d){const keep={...d};delete keep.id;await DB.doc(c+'/'+d.id).set({...keep,...o})}else await DB.collection(c).add(o);

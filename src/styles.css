@@ -384,3 +384,82 @@ body.nav-lat .side{display:flex;flex-direction:column;position:fixed;inset:0 aut
 }
 @media(prefers-reduced-motion:reduce){body.nav-lat .side{transition:none}}
 body.sin-sesion.nav-lat{padding-left:0}body.sin-sesion .side,body.sin-sesion .side-fondo{display:none}
+
+/* formulario de alta/edición como panel lateral (propuesta P). Solo con dialog.panel: los FRI-91 siguen en la ventana común. */
+.dh-t{flex:1;min-width:0}.dmeta:empty,.dh-acc:empty{display:none}
+dialog.panel{inset:0 0 0 auto;margin:0;width:min(540px,100vw);max-width:100vw;height:100%;max-height:none;border-radius:0;overflow:hidden;animation:panelIn .22s ease}
+@keyframes panelIn{from{transform:translateX(48px);opacity:.3}}
+@media(prefers-reduced-motion:reduce){dialog.panel{animation:none}}
+dialog.panel::backdrop{background:rgba(10,20,25,.4)}
+dialog.panel>form{display:flex;flex-direction:column;height:100%}
+dialog.panel .dh{position:static;flex:none;align-items:flex-start;gap:10px;padding:18px 22px 16px;background:var(--side-bg);color:#fff;border-bottom:0}
+dialog.panel #dtitle{margin:0;font:inherit;color:inherit}
+.dk{display:block;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#f2804f;margin-bottom:8px}
+.dtt{display:flex;align-items:center;gap:12px;min-width:0}
+.dtt>span:last-child{min-width:0}
+.dtt b{display:block;font:600 21px/1.2 "Source Serif 4",Georgia,serif;color:#fff}
+.dtt small{display:block;font-size:13px;color:#c9d6dc;margin-top:3px}
+.chapa{flex:none;font:700 15px/1 ui-monospace,Consolas,monospace;letter-spacing:.08em;background:#fff;color:#121212;padding:8px 10px;border-radius:6px;border:2px solid #cfd8dc}
+.dmeta{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.dmeta .b{margin:0}
+dialog.panel .dmeta .b.info{background:rgba(255,255,255,.13);color:#fff}
+.dh-acc{display:flex;gap:6px;flex:none}
+.dh-del{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border:0;border-radius:8px;background:rgba(255,255,255,.1);color:#ffd2c2;font-size:13px;font-weight:600;cursor:pointer}
+.dh-del svg,dialog.panel #dclose svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dh-del:hover{background:rgba(255,255,255,.18)}.dh-del.conf{background:#c2461a;color:#fff}
+dialog.panel #dclose{flex:none;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:8px;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center}
+dialog.panel #dclose:hover{background:rgba(255,255,255,.2)}
+.dh-del:focus-visible,dialog.panel #dclose:focus-visible{outline:2px solid #f2804f;outline-offset:2px}
+.dtabs{flex:none;display:flex;gap:2px;padding:0 22px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none;background:var(--bg)}
+.dtabs[hidden]{display:none}
+.dtabs button{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:0 10px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mute);font-size:14px;font-weight:500;cursor:pointer}
+.dtabs button:hover{color:var(--ink)}
+.dtabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--brand)}
+.dtabs button:focus-visible{outline:2px solid var(--slate);outline-offset:-4px}
+.dtabs .cnt{min-width:18px;height:18px;box-sizing:border-box;padding:0 5px;border-radius:999px;background:var(--badbg);color:var(--bad);font-size:11px;font-weight:700;display:inline-grid;place-items:center}
+dialog.panel .db{flex:1;overflow-y:auto;padding:20px 22px}
+dialog.panel .df{position:static;flex:none;align-items:center;padding:14px 22px}
+.dcambios{margin-right:auto;font-size:13px;color:var(--warn)}
+dialog.panel .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.req{color:var(--brand)}
+div.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500}div.f.wide{grid-column:1/-1}
+.seg-f{display:flex;width:100%;flex-wrap:nowrap}.seg-f label{flex:1;min-width:0}
+.seg-f span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:4px 6px;line-height:1.2}
+.tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:44px;box-sizing:border-box;padding:5px 8px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);cursor:text}
+.tags:focus-within{outline:2px solid var(--slate);outline-offset:-1px}
+.tag{display:inline-flex;align-items:center;height:28px;padding-left:10px;border-radius:999px;background:var(--panel);color:var(--slate);font-size:13px;font-weight:600}
+.tag button{width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:inherit;font-size:16px;line-height:1;cursor:pointer}
+.tag button:hover{background:rgba(0,0,0,.08)}
+.tag-in{flex:1;width:auto;min-width:110px;min-height:30px;padding:0 4px;border:0;background:none;font-size:14px;outline:none;text-transform:uppercase}
+.tag-in::placeholder{text-transform:none}
+@media(max-width:600px){.dh-del:not(.conf) span{display:none}.dh-del{padding:0 9px}dialog.panel .grid{grid-template-columns:1fr}dialog.panel .dh,dialog.panel .db,dialog.panel .df{padding-left:16px;padding-right:16px}.dtabs{padding:0 10px}.dcambios{flex-basis:100%;order:-1}}
+
+/* selectores (propuesta Q): misma letra y alto que el resto de los campos, flecha propia y lista desplegada con el estilo de la app */
+input,select,textarea{font-weight:400}
+select:has(option:checked[value=""]){color:var(--mute)}
+select option{color:var(--ink)}
+.sel-ic{background-image:var(--sel-ic);background-repeat:no-repeat;background-position:12px center;background-size:18px;padding-left:40px}
+.sel-veh{--sel-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 16V11l2-5h10l2 5v5'/%3E%3Cpath d='M3 16h18v3H3z'/%3E%3Cpath d='M5 11h14'/%3E%3C/svg%3E")}
+.sel-per{--sel-ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E")}
+select:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 25%,transparent)}
+/* navegadores con selector personalizable (Chrome y Edge actuales): se dibuja también la lista */
+@supports (appearance:base-select){
+ select,::picker(select){appearance:base-select}
+ select{display:flex;align-items:center;gap:8px;padding-top:0;padding-bottom:0;border-radius:6px;cursor:pointer}
+ select::picker-icon{content:'';width:18px;height:18px;flex:none;margin-left:auto;background-color:var(--mute);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/18px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/18px no-repeat;transition:rotate .15s}
+ select:open::picker-icon{rotate:180deg}
+ select:open{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 25%,transparent)}
+ ::picker(select){margin-top:6px;padding:6px;border:1px solid var(--rule);border-radius:10px;background:light-dark(#fff,#1a272e);color:var(--ink);box-shadow:0 18px 40px rgba(0,0,0,.35);max-height:min(360px,60vh)}
+ select option{display:flex;align-items:center;gap:8px;min-height:36px;padding:7px 10px;border-radius:6px;font-size:14px;cursor:pointer}
+ select option:hover,select option:focus-visible{background:var(--panel);outline:none}
+ select option:checked{background:var(--brandbg);font-weight:600}
+ select option::checkmark{order:1;margin-left:auto;color:var(--brand)}
+ select option[value=""]{color:var(--mute)}
+ select option[value=""]:checked{background:none;font-weight:400}select option[value=""]::checkmark{display:none}
+ select option:disabled{color:var(--mute);cursor:default}
+}
+/* el resto: sin la flecha del sistema, con una propia */
+@supports not (appearance:base-select){
+ select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
+ select.sel-ic{background-image:var(--sel-ic),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-position:12px center,right 12px center;background-size:18px,18px}
+}
