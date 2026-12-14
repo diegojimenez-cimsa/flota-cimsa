@@ -16,6 +16,25 @@ export function createClient() {
     { email: 'logistica@cimsaservicios.com', nombre: null, rol: 'editor' },
     { email: 'gerencia@cimsaservicios.com', nombre: 'Gerencia', rol: 'consulta' },
   ];
+  // historial de ejemplo (la tabla auditoria la llena un trigger en la base real)
+  {
+    const veh = T.flota_docs.filter((x) => x.coleccion === 'vehiculos').slice(0, 8);
+    const ests = ['Activo', 'En taller', 'Fuera de servicio'];
+    T.auditoria ||= [];
+    for (let i = 0; i < 26; i++) {
+      const v = veh[i % veh.length], acc = i % 9 === 4 ? 'alta' : i % 13 === 7 ? 'baja' : 'modificación';
+      T.auditoria.push({
+        id: 1000 + i, fecha: new Date(Date.now() - i * 5.5 * 3600000).toISOString(),
+        usuario: i % 3 ? 'logistica@cimsaservicios.com' : 'diego.jimenez@cimsaservicios.com',
+        tabla: 'flota_docs', coleccion: 'vehiculos', registro: v.id, accion: acc,
+        cambios: acc === 'modificación'
+          ? (i % 2 ? { estado: { antes: ests[i % 3], despues: ests[(i + 1) % 3] } }
+            : { km: { antes: 1000 * i, despues: 1000 * i + 350 }, modelo: { antes: 'x', despues: 'Hilux 2.8' }, obs: { antes: '', despues: 'Cambio de cubiertas' }, motor: { antes: '', despues: '2.8 TDI' } })
+          : null,
+        datos: acc === 'modificación' ? null : { ...v.data },
+      });
+    }
+  }
   (window as any).DATOS = T;
   (window as any).LOG = [];
   const LOG = (window as any).LOG;

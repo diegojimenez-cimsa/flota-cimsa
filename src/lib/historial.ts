@@ -100,7 +100,7 @@ export function hNombre(ctx: HistCtx, h: Auditoria): string {
 export interface LineaDetalle { campo: string; antes?: string; despues?: string; valor?: string }
 
 /** Qué cambió (modificación) o los datos principales (alta / baja), como lista. */
-export function hDetalle(ctx: HistCtx, h: Auditoria): { lineas: LineaDetalle[]; mas: boolean } {
+export function hDetalle(ctx: HistCtx, h: Auditoria, todo = false): { lineas: LineaDetalle[]; mas: boolean } {
   if (h.accion === 'modificación')
     return {
       lineas: Object.entries(h.cambios || {}).map(([k, c]) => ({
@@ -113,12 +113,28 @@ export function hDetalle(ctx: HistCtx, h: Auditoria): { lineas: LineaDetalle[]; 
     (k) => d[k] !== '' && d[k] != null && d[k] !== false && !(Array.isArray(d[k]) && !(d[k] as unknown[]).length) &&
       !(typeof d[k] === 'object' && !Array.isArray(d[k]) && k !== 'list'),
   );
-  return { lineas: ks.slice(0, 6).map((k) => ({ campo: hCampo(ctx, h, k), valor: hVal(ctx, h, k, d[k]) })), mas: ks.length > 6 };
+  const n = todo ? ks.length : 6;
+  return { lineas: ks.slice(0, n).map((k) => ({ campo: hCampo(ctx, h, k), valor: hVal(ctx, h, k, d[k]) })), mas: ks.length > n };
+}
+
+/** Resumen de una línea para la lista: qué campos cambiaron, o cuántos datos tenía el alta / la baja. */
+export function hResumen(ctx: HistCtx, h: Auditoria): string {
+  if (h.accion === 'modificación') {
+    const cs = Object.keys(h.cambios || {}).map((k) => hCampo(ctx, h, k));
+    if (!cs.length) return 'Sin cambios de datos';
+    if (cs.length === 1) {
+      const [k, c] = Object.entries(h.cambios || {})[0];
+      return `${cs[0]}: ${hVal(ctx, h, k, c.antes)} → ${hVal(ctx, h, k, c.despues)}`;
+    }
+    return cs.length <= 3 ? cs.join(', ') : `${cs.slice(0, 3).join(', ')} y ${cs.length - 3} más`;
+  }
+  const n = hDetalle(ctx, h, true).lineas.length;
+  return (h.accion === 'alta' ? 'Se cargó con ' : 'Tenía ') + (n === 1 ? '1 dato' : n + ' datos');
 }
 
 /** Texto plano del detalle, para el buscador. */
 export const hDetalleTexto = (ctx: HistCtx, h: Auditoria) =>
-  hDetalle(ctx, h).lineas.map((l) => `${l.campo}: ${l.valor ?? `${l.antes} → ${l.despues}`}`).join(' · ');
+  hDetalle(ctx, h, true).lineas.map((l) => `${l.campo}: ${l.valor ?? `${l.antes} → ${l.despues}`}`).join(' · ');
 
 export const hFecha = (t: string) => {
   const d = new Date(t);

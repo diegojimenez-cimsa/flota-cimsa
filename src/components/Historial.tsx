@@ -5,10 +5,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  ACCION, LIMITE, cargarHistorial, hDetalle, hDetalleTexto, hFecha, hNombre, hSec, hUsr,
-  type Auditoria, type HistCtx, type LineaDetalle,
+  ACCION, LIMITE, cargarHistorial, hDetalle, hDetalleTexto, hFecha, hNombre, hResumen, hSec, hUsr,
+  type Auditoria, type HistCtx,
 } from '../lib/historial';
 import { paginar } from '../lib/paginado';
+import { nombreDeEmail } from '../lib/perfil';
 import { Paginador } from './Paginador';
 import { TablaCargando } from './Loader';
 
@@ -25,24 +26,9 @@ const memoria = {
 const VIGENCIA_MS = 60_000;
 /** filas por página */
 const POR_PAGINA = 20;
-const COLUMNAS = ['Fecha y hora', 'Usuario', 'Acción', 'Sección', 'Registro', 'Detalle'];
+const COLUMNAS = ['Fecha y hora', 'Usuario', 'Acción', 'Sección', 'Registro', 'Qué cambió'];
 
 export const Badge = ({ nivel, texto }: { nivel: string; texto: string }) => <span class={'b ' + nivel}>{texto}</span>;
-
-export function Detalle({ lineas, mas }: { lineas: LineaDetalle[]; mas: boolean }) {
-  if (lineas.length && lineas[0].valor === undefined)
-    return (
-      <>
-        {lineas.map((l, i) => (
-          <>
-            {i > 0 && <br />}
-            <b>{l.campo}:</b> {l.antes} → {l.despues}
-          </>
-        ))}
-      </>
-    );
-  return <>{lineas.map((l) => `${l.campo}: ${l.valor}`).join(' · ') + (mas ? ' …' : '')}</>;
-}
 
 function Sel({ id, val, set, ops, todos }: { id: string; val: string; set: (v: string) => void; ops: [string, string][]; todos: string }) {
   return (
@@ -50,6 +36,67 @@ function Sel({ id, val, set, ops, todos }: { id: string; val: string; set: (v: s
       <option value="">{todos}</option>
       {ops.map(([v, l]) => <option value={v}>{l}</option>)}
     </select>
+  );
+}
+
+/** Panel lateral con el detalle completo de un movimiento; flechas ← → (o los botones) recorren la lista filtrada. */
+function PanelMovimiento({ ctx, lista, idx, ir, cerrar }: {
+  ctx: HistCtx; lista: Auditoria[]; idx: number; ir: (i: number) => void; cerrar: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const h = lista[idx];
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input,select,textarea')) return;
+      if (e.key === 'ArrowLeft' && idx > 0) { e.preventDefault(); ir(idx - 1); }
+      if (e.key === 'ArrowRight' && idx < lista.length - 1) { e.preventDefault(); ir(idx + 1); }
+    };
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  }, [idx, lista]);
+  if (!h) return null;
+  const { lineas } = hDetalle(ctx, h, true);
+  const mod = h.accion === 'modificación';
+  return (
+    <dialog ref={ref} class="hpanel" aria-labelledby="hpT" onClose={cerrar}
+      onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+      <div class="hp-h">
+        <div class="hp-t">
+          <span class="hp-k"><Badge {...ACCION[h.accion]} />{hSec(h)}</span>
+          <h3 id="hpT">{hNombre(ctx, h) || 'Registro'}</h3>
+          <small>{hFecha(h.fecha)} · {hUsr(h)}</small>
+        </div>
+        <button type="button" class="hp-x" aria-label="Cerrar" onClick={() => ref.current?.close()}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="hp-b">
+        <h4>{mod ? (lineas.length === 1 ? 'Cambió 1 dato' : `Cambiaron ${lineas.length} datos`) : h.accion === 'alta' ? 'Datos con los que se cargó' : 'Datos que tenía al borrarse'}</h4>
+        {!lineas.length ? <p class="status">No hay datos para mostrar.</p> : mod ? (
+          <table class="hp-tab">
+            <thead><tr><th>Dato</th><th>Antes</th><th>Después</th></tr></thead>
+            <tbody>
+              {lineas.map((l) => (
+                <tr><th scope="row">{l.campo}</th><td class="hp-antes">{l.antes}</td><td class="hp-desp">{l.despues}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <dl class="hp-dl">
+            {lineas.map((l) => <><dt>{l.campo}</dt><dd>{l.valor}</dd></>)}
+          </dl>
+        )}
+      </div>
+      <div class="hp-f">
+        <button type="button" class="sec sm" disabled={idx <= 0} onClick={() => ir(idx - 1)} aria-label="Movimiento anterior">‹ Anterior</button>
+        <span class="status">{idx + 1} de {lista.length}</span>
+        <button type="button" class="sec sm" disabled={idx >= lista.length - 1} onClick={() => ir(idx + 1)} aria-label="Movimiento siguiente">Siguiente ›</button>
+      </div>
+    </dialog>
   );
 }
 
@@ -67,6 +114,8 @@ export function Historial({ sb, ctx }: Props) {
   const [pag, setPag] = useState(memoria.pag);
   const [rows, setRows] = useState<Auditoria[] | null>(memoria.rows);
   const [err, setErr] = useState('');
+  /** movimiento abierto en el panel (índice dentro de la lista filtrada) */
+  const [abierto, setAbierto] = useState<number | null>(null);
   const pedido = useRef(0);
 
   Object.assign(memoria, { desde, usr, sec, acc, q, pag });
@@ -108,6 +157,12 @@ export function Historial({ sb, ctx }: Props) {
   );
   const pg = paginar(vis, pag, POR_PAGINA);
   const ir = (n: number) => { setPag(n); document.getElementById('hroot')?.scrollIntoView({ block: 'start' }); };
+  /** recorrer desde el panel: si el movimiento cae en otra página, la lista la acompaña */
+  const irMov = (i: number) => {
+    setAbierto(i);
+    const p = Math.floor(i / POR_PAGINA);
+    if (p !== pg.pag) setPag(p);
+  };
 
   return (
     <>
@@ -151,19 +206,26 @@ export function Historial({ sb, ctx }: Props) {
             </thead>
             <tbody>
               {pg.items.map((h) => (
-                <tr key={h.id} style={{ cursor: 'default' }}>
+                <tr key={h.id} data-k={h.id} class={'hrow' + (abierto != null && vis[abierto]?.id === h.id ? ' on' : '')} tabIndex={0}
+                  aria-label={`Ver el detalle: ${ACCION[h.accion].texto} ${hNombre(ctx, h)}`}
+                  onClick={() => setAbierto(vis.indexOf(h))}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAbierto(vis.indexOf(h)); } }}>
                   <td class="nw">{hFecha(h.fecha)}</td>
-                  <td>{hUsr(h)}</td>
+                  <td class="hcorto" title={hUsr(h)}>{h.usuario ? nombreDeEmail(h.usuario) || h.usuario : hUsr(h)}</td>
                   <td><Badge {...ACCION[h.accion]} /></td>
-                  <td>{hSec(h)}</td>
-                  <td>{hNombre(ctx, h)}</td>
-                  <td><small><Detalle {...hDetalle(ctx, h)} /></small></td>
+                  <td class="hcorto">{hSec(h)}</td>
+                  <td class="hregc" title={hNombre(ctx, h)}><span>{hNombre(ctx, h)}</span></td>
+                  <td class="hres"><span>{hResumen(ctx, h)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <Paginador p={pg} ir={ir} id="hP" />
+        {abierto != null && vis[abierto] && (
+          <PanelMovimiento ctx={ctx} lista={vis} idx={abierto} ir={irMov}
+            cerrar={() => { const id = vis[abierto]?.id; setAbierto(null); setTimeout(() => (document.querySelector(`tr.hrow[data-k="${id}"]`) as HTMLElement | null)?.focus(), 0); }} />
+        )}
         </>
       ) : (
         <p class="empty">No hay movimientos con esos filtros.</p>
