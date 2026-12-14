@@ -7,7 +7,6 @@
 import { h, render as preactRender } from 'preact';
 import { esc, today, dn, fd, fn, fm, nc, MESES, lastDay } from '../lib/format';
 import { calcularImputacion } from '../lib/imputacion';
-import { xlsx } from '../lib/xlsx';
 import { makeDB, makeAssets } from '../lib/db';
 import { sb } from '../lib/supabase';
 import { ACCION, cargarRegistro, hDetalle, hFecha, hUsr } from '../lib/historial';
@@ -17,6 +16,7 @@ import { loaderHTML } from '../lib/loader';
 import { aplicarTema, iniciales, leerTema, nombreDeEmail } from '../lib/perfil';
 import { montarCotizador } from '../lib/cotizadorForm';
 import { planillaViajesMes, nombreMes } from '../lib/viajesMes';
+import { planillaConEstilo } from '../lib/planillaEstilo';
 
 const TABS=[['inicio','Inicio'],['entregar','Entregar vehículo'],['vehiculos','Vehículos'],['personas','Personas'],['entregas','Entregas'],['desvios','Desvíos'],['viajes','Viajes de camión'],['imputaciones','Imputaciones'],['service','Service'],['infracciones','Infracciones'],['siniestros','Siniestros'],['historial','Historial'],['ajustes','Ajustes']];
 const COLS=['vehiculos','personas','entregas','desvios','viajes','service','infracciones','siniestros'];
@@ -184,19 +184,21 @@ siniestros:{t:'Siniestros',s:x=>[vName(veh(x.vehiculo)),pName(x.persona),x.lugar
 /* viajes de camión: se ven por mes (vacío = todos) y se descarga la planilla del mes */
 let vjYM=today().slice(0,7);
 function vLista(m,c){const L=LIST[c];const q=(Q[c]||'').toLowerCase();const vj=c==='viajes';const rows=L.o().filter(x=>(!vj||!vjYM||(x.fecha||'').startsWith(vjYM))&&(!q||L.s(x).toLowerCase().includes(q)));
- m.innerHTML=`<div class="bar"><h2>${L.t}</h2><div class="bar-filtros">${vj?`${selMes('vjM',vjYM,'Todos los meses')}${vjYM?`<button type="button" class="sec" id="vjT" title="Mostrar los viajes de todos los meses">Ver todos</button>`:''}`:''}<input class="search" id="q" placeholder="Buscar…" value="${esc(Q[c]||'')}" aria-label="Buscar"></div><div class="bar-acc">${!DL?'':vj?`<details class="menu"><summary class="sec-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar<svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="menu-list"><button type="button" id="vjX" ${vjYM?'':'disabled'}><b>Excel del mes</b><small>${vjYM?'Planilla de imputación de '+esc(nombreMes(vjYM)):'Elegí un mes para descargarla'}</small></button><button type="button" id="csv"><b>CSV</b><small>Todos los viajes, para otros programas</small></button></div></details>`:`<button class="sec" id="csv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar CSV</button>`}<button id="nuevo" ${canWrite?'':'disabled'}></button></div></div>
+ m.innerHTML=`<div class="bar"><h2>${L.t}</h2><div class="bar-filtros">${vj?`${selMes('vjM',vjYM,'Todos los meses')}${vjYM?`<button type="button" class="sec" id="vjT" title="Mostrar los viajes de todos los meses">Ver todos</button>`:''}`:''}<input class="search" id="q" placeholder="Buscar…" value="${esc(Q[c]||'')}" aria-label="Buscar"></div><div class="bar-acc">${!DL?'':vj?`${menuDesc([['vjX','Excel del mes',vjYM?'Planilla de imputación de '+esc(nombreMes(vjYM)):'Elegí un mes para descargarla',!vjYM],['xl','Excel de todos los viajes','Con el formato de CIMSA'],['csv','CSV','Todos los viajes, para otros programas']])}`:`${menuDesc([['xl','Excel','La lista completa, con el formato de CIMSA'],['csv','CSV','Para otros programas']])}`}<button id="nuevo" ${canWrite?'':'disabled'}></button></div></div>
  ${c==='personas'?'<p class="note">Base de todas las personas que manejan vehículos de CIMSA. "Habilitado" controla la licencia vigente, las coberturas de la empresa y las suspensiones; la clase de licencia se controla al entregar cada unidad.</p>':''}
  ${rows.length?`<div class="scroll"><table class="stack"><thead><tr>${L.h.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr data-id="${esc(x.id)}">${L.r(x).join('')}</tr>`).join('')}</tbody></table></div>`:`<p class="empty">${q?'Sin resultados para la búsqueda.':'Todavía no hay registros.'}</p>`}
  <p class="status" style="margin-top:10px">${vj?`${vjYM?esc(nombreMes(vjYM))+': ':'Todos los meses: '}${rows.length} viaje${rows.length===1?'':'s'} · total ${fm(rows.reduce((t,x)=>t+(+x.valor||0),0))}${q?' (con la búsqueda aplicada)':''}`:`${rows.length} registro${rows.length===1?'':'s'}`}</p>`;
  const nb=$('#nuevo');nb.textContent=c==='entregas'?'Nueva entrega':'Agregar '+NAMES[c];nb.onclick=()=>c==='entregas'?location.hash='entregar':openForm(c,null);
  $('#q').oninput=e=>{Q[c]=e.target.value;const p=e.target.selectionStart;render();const i=$('#q');i.focus();i.setSelectionRange(p,p)};
  m.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=ev=>{const b=ev.target.closest('[data-dev]'),bf=ev.target.closest('[data-fri]');const d=S[c].find(x=>x.id===tr.dataset.id);if(b){ev.stopPropagation();openDev(d);return}if(bf){ev.stopPropagation();viewFri(d);return}openForm(c,d)});
- const cb=$('#csv');if(cb)cb.onclick=()=>{cb.closest('details')?.removeAttribute('open');csv(c)};
+ const cb=$('#csv');if(cb)cb.onclick=()=>{cb.closest('details')?.removeAttribute('open');csv(c)};const xb=$('#xl');if(xb)xb.onclick=()=>excelLista(c,xb);
  if(vj){$('#vjM').onchange=e=>{vjYM=e.target.value||'';render()};const vt=$('#vjT');if(vt)vt.onclick=()=>{vjYM='';render()};
   const vx=$('#vjX');if(vx)vx.onclick=async()=>{const b=vx,sm=b.querySelector('small'),txt=sm.textContent;b.disabled=true;sm.textContent='Preparando…';
    try{const{blob,archivo}=await planillaViajesMes(S.viajes,vjYM,v=>v.cot?.tarifaNombre||v.detalle||(veh(v.vehiculo)?vName(veh(v.vehiculo)):''));await DL.save({filename:archivo,data:blob});toast('Excel descargado')}
    catch(e){toast(e&&e.code?'Descarga cancelada':'No se pudo generar el Excel')}finally{b.disabled=false;sm.textContent=txt;b.closest('details')?.removeAttribute('open')}}}}
 /* menús desplegables (<details class="menu">): se cierran al tocar afuera o con Escape */
+/* menú «Descargar»: items = [[id, título, aclaración, deshabilitado]] */
+const menuDesc=items=>`<details class="menu"><summary class="sec-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar<svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="menu-list">${items.map(([id,t,sub,dis])=>`<button type="button" id="${id}" ${dis?'disabled':''}><b>${t}</b><small>${sub}</small></button>`).join('')}</div></details>`;
 /* selector de mes: flechas para el mes anterior/siguiente y el calendario del navegador al tocar el nombre.
    El <input type="month"> sigue siendo el que guarda el valor y dispara 'change'. */
 const selMes=(id,ym,vacio='Elegir mes')=>`<div class="mes-sel"><button type="button" class="mes-nav" data-mes="${id}" data-d="-1" aria-label="Mes anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><label class="mes-lbl"><span>${ym?MESES[+ym.slice(5,7)-1]+' '+ym.slice(0,4):vacio}</span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><input type="month" id="${id}" value="${ym}" aria-label="Elegir mes"></label><button type="button" class="mes-nav" data-mes="${id}" data-d="1" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
@@ -214,7 +216,7 @@ function calcImp(ym){return calcularImputacion({ym,hoy:today(),entregas:S.entreg
 function vImput(m){const R=calcImp(impYM);const[y,mm]=impYM.split('-');const cur=impYM>=today().slice(0,7);const mes=MESES[+mm-1]+' '+y;
  const dolTxt=DOL.venta?`$${fn(DOL.venta)} · Banco Nación, dólar billete venta, ${fd(DOL.fecha)}${DOL.hora?' '+esc(DOL.hora):''}`:'Sin cotización cargada';
  const mon=x=>fm(Math.round(x));const usd=x=>R.rate?'US$ '+(x/R.rate).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
- m.innerHTML=`<div class="bar"><h2>Imputación de vehículos · ${mes}</h2><div class="bar-acc">${selMes('iM',impYM)}<button id="iX" ${DL?'':'disabled'}>Descargar Excel del mes</button></div></div>
+ m.innerHTML=`<div class="bar"><h2>Imputación de vehículos · ${mes}</h2><div class="bar-acc">${selMes('iM',impYM)}${menuDesc([['iX','Excel del mes','Resumen por CC, camionetas y camiones de '+esc(mes),!DL]])}</div></div>
  ${(()=>{const pc=x=>R.total?Math.round(x/R.total*100):0;
  const IC={tot:'<path d="M4 7h16v10H4z"/><circle cx="12" cy="12" r="2.5"/><path d="M7 10v4M17 10v4"/>',auto:'<path d="M5 16V11l2-4h10l2 4v5"/><path d="M3 16h18v2H3z"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/>',cam:'<path d="M2 15V6h11v9M13 9h4l3 3v3h-7"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',usd:'<path d="M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.3-4 3 1.8 2.6 4 3 4 1.3 4 3-1.8 3-4 3-4-1.3-4-3"/>'};
  const T=(k,cls,lbl,val,pie,extra='')=>`<div class="imp-k ${cls}"><div class="imp-k-h"><span class="imp-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></span><span>${lbl}</span>${extra}</div><b>${val}</b><small>${pie}</small></div>`;
@@ -231,17 +233,28 @@ function vImput(m){const R=calcImp(impYM);const[y,mm]=impYM.split('-');const cur
  $('#iFix').onclick=async()=>{const v=+$('#iD').value;if(!(v>0)){toast('Ingresá una cotización válida');return}try{await DB.doc('imputaciones/'+impYM).set({dolar:v,fecha:today(),fuente:+DOL.venta===v?'Banco Nación billete venta del '+fd(DOL.fecha):'Cargada a mano'});toast('Cotización fijada')}catch(e){toast('No se pudo guardar')}};
  m.querySelectorAll('tbody tr[data-id]').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.c,d=S[c].find(x=>x.id===tr.dataset.id);if(d)openForm(c,d)});
  $('#iX').onclick=()=>excel(R,mes)}
-/* el generador .xlsx está en src/lib/xlsx.ts */
-async function excel(R,mes){const b=$('#iX');b.disabled=true;b.textContent='Preparando…';
+/* el Excel sale con el estilo de la planilla de camiones (src/lib/planillaEstilo.ts) */
+async function excel(R,mes){const b=$('#iX'),sm=b.querySelector('small'),txt=sm.textContent;b.disabled=true;sm.textContent='Preparando…';
  try{const r2=x=>Math.round(x*100)/100;const u=x=>R.rate?r2(x/R.rate):'';const nccv=c=>c===''||c==null?'':(isNaN(+c)?String(c):+c);const fuente=R.fixed?'fijada para el mes':'cotización del día';
-  const h1=['Centro de costo','Camionetas y autos ($)','Camiones ($)','Total ($)','Total (US$)','Valor mensual $ (mercado)',`Alq. mensual interno ${fn(R.fac*100)}%`,`Valor alq. mensual obras mayores a 1 año (${fn(R.facA*100)}%)`,`Valor diario (mensual / ${R.base})`];const vv=x=>typeof x==='number'?x:(x||'');
-  const res=[[`Imputación de vehículos — ${mes}`],[`Dólar Banco Nación (billete venta): $${fn(R.rate)} (${fuente})`],[`Camionetas y autos: US$ mensual × dólar × ${fn(R.fac*100)}% ÷ ${R.base} días × días de uso (tope mensual). Camiones: valor por viaje.`],[],h1,...R.res.map(r=>[r.cc==='—'?'Sin CC':ccName(r.cc),r2(r.cam),r2(r.via),r2(r.imp),u(r.imp),vv(r.mer),vv(r.int),vv(r.anual),vv(r.dia)]),['TOTAL',r2(R.tCam),r2(R.tVia),r2(R.total),u(R.total)]];
-  const cam=[['Obra','CC','Importe a imputar ($)','Fecha de entrega','Fecha devolución','Días de uso','Tipo','Móvil N°','Dominio','Modelo','Conductor','Valor mensual US$ (mercado)','Valor mensual en $Ar. (mercado)',`Alq. mensual interno ${fn(R.fac*100)}% de valor mercado`,`Valor alq. mensual p/ obras mayores a 1 año (${fn(R.facA*100)}%)`,`Valor diario (mensual dividido ${R.base})`],...R.rows.map(r=>[ccName(r.cc),nccv(r.cc),r2(r.imp),r.a,r.b,r.dias,r.v.tipo||'',r.v.movil??'',r.v.patente,r.v.modelo||'',pName(r.e.persona),r.usd,r2(r.mer),r2(r.int),r2(r.anual),r2(r.dia)]),[],['TOTAL','',r2(R.tCam)]];
-  const via=[['Fecha de viaje','Solicitante','Chofer','Camión','Configuración','Obra / destino','Kilómetros del recorrido','Centro de costos','Obra (CC)','Valor ($)'],...R.trips.map(t=>[t.fecha,t.solicitante||'',pName(t.persona),veh(t.vehiculo)?vName(veh(t.vehiculo)):(t.detalle||''),veh(t.vehiculo)?(t.detalle||''):'',t.obra||'',t.km??'',nccv(t.cc),ccName(t.cc),+t.valor||0]),[],['TOTAL','','','','','','','','',r2(R.tVia)]];
-  const blob=xlsx([{name:'Resumen por CC',rows:res,widths:[50,22,16,18,16,22,22,28,20],money:[1,2,3,4,5,6,7,8],dates:[],bold:[0,4,res.length-1]},{name:'Camionetas',rows:cam,widths:[42,8,17,14,14,10,12,9,11,22,24,16,18,22,24,18],money:[2,12,13,14,15],dates:[3,4],bold:[0,cam.length-1]},{name:'Camiones',rows:via,widths:[13,22,24,24,28,26,12,10,42,14],money:[9],dates:[0],bold:[0,via.length-1]}]);
+  const vv=x=>typeof x==='number'?r2(x):(x||'');const T=(h,w,t)=>({h,w,t});
+  const hojas=[
+   {name:'Resumen por CC',titulo:`Imputación de vehículos — ${mes}`,
+    cols:[T('Centro de costo',50,'txt'),T('Camionetas y autos ($)',20,'pesos'),T('Camiones ($)',16,'pesos'),T('Total ($)',18,'pesos'),T('Total (US$)',16,'usd'),T('Valor mensual $ (mercado)',20,'pesos'),T(`Alq. mensual interno ${fn(R.fac*100)}%`,20,'pesos'),T(`Valor alq. mensual obras mayores a 1 año (${fn(R.facA*100)}%)`,24,'pesos'),T(`Valor diario (mensual / ${R.base})`,18,'pesos')],
+    rows:R.res.map(r=>[r.cc==='—'?'Sin CC':ccName(r.cc),r2(r.cam),r2(r.via),r2(r.imp),u(r.imp),vv(r.mer),vv(r.int),vv(r.anual),vv(r.dia)]),
+    total:['TOTAL',r2(R.tCam),r2(R.tVia),r2(R.total),u(R.total),'','','',''],
+    notas:[`Dólar Banco Nación (billete venta): $${fn(R.rate)} (${fuente}).`,`Camionetas y autos: US$ mensual × dólar × ${fn(R.fac*100)}% ÷ ${R.base} días × días de uso (tope mensual). Camiones: valor por viaje.`]},
+   {name:'Camionetas',titulo:`Camionetas y autos — ${mes}`,
+    cols:[T('Obra',42,'txt'),T('CC',8,'centro'),T('Importe a imputar ($)',17,'pesos'),T('Fecha de entrega',13,'fecha'),T('Fecha devolución',13,'fecha'),T('Días de uso',9,'num'),T('Tipo',12,'centro'),T('Móvil N°',9,'centro'),T('Dominio',11,'centro'),T('Modelo',22,'txt'),T('Conductor',24,'txt'),T('Valor mensual US$ (mercado)',16,'usd'),T('Valor mensual en $Ar. (mercado)',18,'pesos'),T(`Alq. mensual interno ${fn(R.fac*100)}% de valor mercado`,20,'pesos'),T(`Valor alq. mensual p/ obras mayores a 1 año (${fn(R.facA*100)}%)`,22,'pesos'),T(`Valor diario (mensual dividido ${R.base})`,18,'pesos')],
+    rows:R.rows.map(r=>[ccName(r.cc),nccv(r.cc),r2(r.imp),r.a,r.b,r.dias,r.v.tipo||'',r.v.movil??'',r.v.patente,r.v.modelo||'',pName(r.e.persona),r.usd,r2(r.mer),r2(r.int),r2(r.anual),r2(r.dia)]),
+    total:['TOTAL','',r2(R.tCam)]},
+   {name:'Camiones',titulo:`Camiones — ${mes}`,
+    cols:[T('Fecha de viaje',13,'fecha'),T('Solicitante',22,'txt'),T('Chofer',22,'txt'),T('Camión',24,'txt'),T('Configuración',28,'txt'),T('Obra / destino',26,'txt'),T('Kilómetros del recorrido',12,'num'),T('Centro de costos',10,'centro'),T('Obra (CC)',42,'txt'),T('Valor ($)',16,'pesos')],
+    rows:R.trips.map(t=>[t.fecha,t.solicitante||'',pName(t.persona),veh(t.vehiculo)?vName(veh(t.vehiculo)):(t.detalle||''),veh(t.vehiculo)?(t.detalle||''):'',t.obra||'',t.km??'',nccv(t.cc),ccName(t.cc),+t.valor||0]),
+    total:['','','','','','','','','TOTAL',r2(R.tVia)]}];
+  const blob=await planillaConEstilo(hojas);
   await DL.save({filename:`Imputacion vehiculos ${impYM}.xlsx`,data:blob});toast('Excel descargado')}
  catch(e){toast(e&&e.code?'Descarga cancelada':'No se pudo generar el Excel')}
- finally{b.disabled=false;b.textContent='Descargar Excel del mes'}}
+ finally{b.disabled=false;sm.textContent=txt;b.closest('details')?.removeAttribute('open')}}
 
 function vAjustes(m){m.innerHTML=`<div class="ajustes"><h2>Coberturas de la empresa</h2><p class="status">Se usan para controlar si una persona está en condiciones de manejar.</p>
  <div class="aj-cob">
@@ -416,6 +429,22 @@ function openDev(e){const v=veh(e.vehiculo),ref=e.fri91d,ini=e.fri19d||{};const 
    if((dif.length||pers.length||comb)&&!yaHay){const det=[dif.length?'Empeoró respecto de la entrega: '+dif.join('; '):'',pers.length?'Sigue con problema (ya estaba así en la entrega): '+pers.join('; '):'',comb,d.obs?'Observaciones: '+d.obs:''].filter(Boolean).join('\n');
     await DB.collection('desvios').add({fecha:fdv,vehiculo:e.vehiculo,persona:e.persona,entrega:e.id,origen:'FRI-91 de devolución',estado:'Abierto',detalle:det,accion:'',responsable:'',compromiso:'',costo:null,imputado:'',cierre:'',resultado:'',seg:[{fecha:today(),nota:'Desvío abierto automáticamente al registrar la devolución.'}]});abierto=true}
    dlg.close();toast(abierto?'Devolución registrada · se abrió un desvío para seguimiento':'Devolución registrada')}catch(er){$('#dOk').disabled=false;toast('No se pudo guardar')}}}
+/* Excel de una lista (mismos campos que el CSV), con el estilo de la planilla de camiones */
+async function excelLista(c,b){const sm=b.querySelector('small'),txt=sm.textContent;b.disabled=true;sm.textContent='Preparando…';
+ try{const fs=F[c].filter(f=>f.t!=='area'||f.k==='obs'||f.k==='detalle');
+  const val=(f,x)=>{const v=x[f.k];if(f.t==='veh'||f.t==='cam')return vName(veh(v))||'';if(f.t==='per')return pName(v)||'';if(f.t==='cc')return v?ccName(v):'';if(f.t==='tags')return(v||[]).join(', ');if(f.t==='bool')return v?'Sí':'No';if(f.t==='num')return v===''||v==null||isNaN(+v)?'':+v;return v??''};
+  const tipo=f=>f.t==='date'?'fecha':/US\$/.test(f.l)?'usd':f.k==='valor'||/\(\$\)/.test(f.l)?'pesos':f.t==='num'?'num':f.t==='bool'||f.t==='sel'?'centro':'txt';
+  const lista=LIST[c]?.o?LIST[c].o():S[c];const rows=lista.map(x=>fs.map(f=>val(f,x)));
+  const ancho=(f,i)=>Math.max(10,...f.l.split(/\s+/).map(w=>w.length+3),Math.min(45,Math.max(f.l.length*0.6,...rows.slice(0,300).map(r=>String(r[i]??'').length))+2));
+  const cols=fs.map((f,i)=>({h:f.l,w:tipo(f)==='fecha'?13:tipo(f)==='pesos'?17:ancho(f,i),t:tipo(f)}));
+  const ip=cols.findIndex(x=>x.t==='pesos');let total;
+  if(ip>0){total=cols.map(()=>'');total[ip-1]='TOTAL';total[ip]=Math.round(rows.reduce((a,r)=>a+(+r[ip]||0),0)*100)/100}
+  const nom=(LIST[c]?.t||c);
+  const blob=await planillaConEstilo([{name:nom.slice(0,31),titulo:`${nom} — al ${fd(today())}`,cols,rows,total,notas:[`${rows.length} registros.`]}]);
+  await DL.save({filename:`${nom} ${today()}.xlsx`,data:blob});toast('Excel descargado')}
+ catch(e){toast(e&&e.code?'Descarga cancelada':'No se pudo generar el Excel')}
+ finally{b.disabled=false;sm.textContent=txt;b.closest('details')?.removeAttribute('open')}}
+
 async function csv(c){const fs=F[c];const val=(f,x)=>{const v=x[f.k];if(f.t==='veh')return vName(veh(v));if(f.t==='per')return pName(v);if(f.t==='cam')return vName(veh(v));if(f.t==='cc')return ccName(v);if(f.t==='tags')return(v||[]).join(' ');if(f.t==='bool')return v?'Sí':'No';return v??''};
  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';const txt='﻿'+[fs.map(f=>q(f.l)).join(';'),...S[c].map(x=>fs.map(f=>q(val(f,x))).join(';'))].join('\r\n');
  try{await DL.save({filename:'flota-'+c+'-'+today()+'.csv',data:new Blob([txt],{type:'text/csv'})})}catch(e){toast('Descarga cancelada')}}
