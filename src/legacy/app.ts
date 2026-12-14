@@ -82,7 +82,20 @@ function sugerida(i){if(!i.persona)return['bad','Identificar conductor'];if(i.ti
 function plazo(s){if(!s.fechaDen)return dn(today())-dn(s.fecha)>2?['bad','Vencido sin denuncia']:['warn','Pendiente'];return dn(s.fechaDen)-dn(s.fecha)<=2?['ok','En plazo']:['bad','Fuera de plazo']}
 
 /* ---------- vistas ---------- */
-function nav(){const cur=view();$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('')}
+/* navegación: barra lateral por grupos (propuesta L) o la franja de solapas de arriba (la de antes).
+   Se elige en el menú del perfil y queda guardada en este navegador. */
+const NAV_GRUPOS=[['Operación',['inicio','entregar','entregas','viajes']],['Flota',['vehiculos','personas','service']],['Control',['desvios','infracciones','siniestros']],['Gestión',['imputaciones','historial','ajustes']]];
+const NAV_IC={inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',entregar:'<path d="M14 7a4 4 0 1 1-3.5 6H8v2H6v2H3v-3l6.5-6.5A4 4 0 0 1 14 7z"/><circle cx="15" cy="9" r="1"/>',entregas:'<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',viajes:'<path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',vehiculos:'<path d="M5 16v-5l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><path d="M5 11h14"/>',personas:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',service:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',desvios:'<path d="M12 3l10 18H2z"/><path d="M12 10v4"/><path d="M12 17v.5"/>',infracciones:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h4"/>',siniestros:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16v.5"/>',imputaciones:'<path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',historial:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ajustes:'<path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/>'};
+const navModo=()=>{try{return localStorage.getItem('flota-nav')==='arriba'?'arriba':'lateral'}catch(e){return 'lateral'}};
+function cerrarSide(){document.body.classList.remove('side-abierta');$('#menuBtn')?.setAttribute('aria-expanded','false');const f=$('#sideFondo');if(f)f.hidden=true}
+function aplicarNav(m){try{localStorage.setItem('flota-nav',m)}catch(e){}document.body.classList.toggle('nav-lat',m==='lateral');cerrarSide()}
+document.body.classList.toggle('nav-lat',navModo()==='lateral');
+function nav(){const cur=view();$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('');
+ const lbl=Object.fromEntries(TABS),cnt={entregas:S.entregas.filter(e=>!e.fechaDev).length,desvios:S.desvios.filter(d=>d.estado!=='Cerrado').length};
+ const em=USER?.email||'';
+ $('#side').innerHTML=`<a class="side-brand" href="#inicio"><img src="/logo-cimsa-oscuro.png" alt="CIMSA" width="226" height="109"><span><small>Logística</small><b>Gestión de flota</b></span></a>
+ <nav aria-label="Secciones">${NAV_GRUPOS.map(([g,ks])=>`<h2>${g}</h2><ul>${ks.filter(k=>lbl[k]).map(k=>`<li><a href="#${k}"${k===cur?' class="on" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[k]||''}</svg><span>${lbl[k]}</span>${cnt[k]?`<span class="cnt" title="${cnt[k]} abiertos">${cnt[k]}</span>`:''}</a></li>`).join('')}</ul>`).join('')}</nav>
+ ${em?`<div class="side-usr"><span class="avatar" aria-hidden="true">${esc(iniciales(em))}</span><span><b>${esc(nombreDeEmail(em)||em)}</b><small>${esc(ROLES[ROL]?ROLES[ROL][0]:'')}</small></span></div>`:''}`}
 function refresh(){if(dlg.open)return;if(view()==='entregar'&&$('#eV')&&entUpd){entUpd();return}render()}
 const view=()=>{const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'inicio'};
 function render(){entUpd=null;nav();soltarPreact(SBERR||AUTHMODE||!DB?'':view());const v=view();const m=$('#main');
@@ -450,6 +463,10 @@ const showWho=()=>{const em=USER?.email||'';$('#who').hidden=!USER;const wm=$('#
 /* menú del perfil: se ubica debajo del avatar; el tema se guarda en este navegador */
 function initPerfil(){const menu=$('#perfil'),btn=$('#avBtn');
  const tema=leerTema();menu.querySelectorAll('input[name=tema]').forEach(r=>{r.checked=r.value===tema;r.onchange=()=>aplicarTema(r.value)});
+ const nm=navModo();menu.querySelectorAll('input[name=navmodo]').forEach(r=>{r.checked=r.value===nm;r.onchange=()=>aplicarNav(r.value)});
+ $('#menuBtn').onclick=()=>{const ab=!document.body.classList.contains('side-abierta');document.body.classList.toggle('side-abierta',ab);$('#menuBtn').setAttribute('aria-expanded',String(ab));$('#sideFondo').hidden=!ab;if(ab)($('#side nav a.on')||$('#side nav a'))?.focus()};
+ $('#sideFondo').onclick=cerrarSide;$('#side').addEventListener('click',e=>{if(e.target.closest('a'))cerrarSide()});
+ addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-abierta')){cerrarSide();$('#menuBtn').focus()}});
  menu.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const r=btn.getBoundingClientRect();menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'});
  menu.addEventListener('toggle',e=>btn.setAttribute('aria-expanded',String(e.newState==='open')));
  addEventListener('resize',()=>{if(menu.matches(':popover-open'))menu.hidePopover()})}
