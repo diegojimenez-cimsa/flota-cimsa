@@ -173,7 +173,7 @@ export function Historial({ sb, ctx }: Props) {
         </div>
       </div>
       <div class="hist-filtros">
-        <input class="search" id="q" placeholder="Buscar…" aria-label="Buscar" value={q} onInput={(e) => { setQ(e.currentTarget.value); setPag(0); }} />
+        <input class="search" type="search" id="q" placeholder="Buscar…" aria-label="Buscar" value={q} onInput={(e) => { setQ(e.currentTarget.value); setPag(0); }} />
         <label class="hist-desde">
           <span>Desde</span>
           <input type="date" id="hD" value={desde}
