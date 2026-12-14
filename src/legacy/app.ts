@@ -536,7 +536,7 @@ async function start(){if(started)return;
  for(const c of COLS)DB.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));if(!seen.has(c)){seen.add(c);loaded++}if(loaded>=COLS.length){clearTimeout(timer);$('#status').textContent=canWrite?'':'Solo lectura'}refresh()},e=>{$('#status').textContent='Error de conexión: '+(e.message||e.code)});
  DB.doc('config/general').onSnapshot(s=>{CFG=s.exists?s.data():{};refresh()},()=>{});
  DB.doc('config/dolar').onSnapshot(s=>{DOL=s.exists?s.data():{};refresh()},()=>{});
- DB.doc('config/cecos').onSnapshot(s=>{CECOS=s.exists?(s.data().list||[]).map(k=>[String(k.cc),k.nombre||'']):[];if(view()!=='ajustes')refresh()},()=>{});
+ DB.doc('config/cecos').onSnapshot(s=>{CECOS=s.exists?(s.data().list||[]).map(k=>[String(k.cc),k.nombre||'']):[];refresh()},()=>{});
  DB.collection('imputaciones').onSnapshot(s=>{IMP={};s.docs.forEach(d=>IMP[d.id]=d.data());if(view()==='imputaciones')refresh()},()=>{});
  render()}
 addEventListener('hashchange',render);

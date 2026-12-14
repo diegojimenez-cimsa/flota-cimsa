@@ -4,14 +4,15 @@
  * Lo que se escribe en el formulario no se pierde si llegan cambios de la base mientras tanto.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fd, today } from '../lib/format';
 import { inactivo, nombreDeEmail, textoIngreso } from '../lib/perfil';
-import { ROLES, cecosTexto, errUsr, numOr, parsearCecos, type Cecos, type Rol } from '../lib/ajustes';
+import { ROLES, errUsr, fusionarCecos, numOr, ordenarCecos, validarCecos, type Cecos, type FilaCC, type Rol } from '../lib/ajustes';
 import { Badge } from './Historial';
+import { traerDolarBNA, type CotizacionBNA } from '../lib/dolar';
 
 export interface Config { artVto?: string; artDet?: string; svoVto?: string; svoDet?: string; factor?: number; factorAnual?: number; diasBase?: number }
-export interface Dolar { venta?: number | string; compra?: number | null; fecha?: string; hora?: string }
+export interface Dolar { venta?: number | string; compra?: number | null; fecha?: string; hora?: string; fuente?: string }
 
 interface Props {
   cfg: Config;
@@ -29,21 +30,41 @@ interface Props {
 const inicial = (cfg: Config, dol: Dolar, cecos: Cecos) => ({
   artVto: cfg.artVto || '', artDet: cfg.artDet || '', svoVto: cfg.svoVto || '', svoDet: cfg.svoDet || '',
   factor: String(cfg.factor ?? 0.67), factorAnual: String(cfg.factorAnual ?? 0.67), diasBase: String(cfg.diasBase ?? 22),
-  dolar: String(dol.venta ?? ''), cecos: cecosTexto(cecos),
+  dolar: String(dol.venta ?? ''), cecos: aFilas(cecos),
 });
+let idFila = 0;
+const aFilas = (c: Cecos): FilaCC[] => c.map(([cc, nombre]) => ({ id: ++idFila, cc, nombre }));
 type Form = ReturnType<typeof inicial>;
 
 export function Ajustes({ cfg, dol, cecos, rol, email, sb, guardar, toast }: Props) {
   const admin = rol === 'admin';
   const [f, setF] = useState<Form>(() => inicial(cfg, dol, cecos));
   const [guardando, setGuardando] = useState(false);
+  /** cotización traída con el botón, todavía sin guardar (se guarda con «Guardar cambios») */
+  const [traida, setTraida] = useState<CotizacionBNA | null>(null);
+  const [trayendo, setTrayendo] = useState(false);
   // mientras no se toque nada, el formulario sigue a la base (la config puede llegar después de abrir la solapa)
   const [sucio, setSucio] = useState(false);
   useEffect(() => { if (!sucio) setF(inicial(cfg, dol, cecos)); }, [cfg, dol, cecos, sucio]);
-  const campo = (k: keyof Form) => ({
+  const campo = (k: Exclude<keyof Form, 'cecos'>) => ({
     value: f[k],
     onInput: (e: Event) => { const v = (e.currentTarget as HTMLInputElement).value; setSucio(true); setF((x) => ({ ...x, [k]: v })); },
   });
+
+  async function onTraer() {
+    setTrayendo(true);
+    try {
+      const c = await traerDolarBNA();
+      setTraida(c);
+      setSucio(true);
+      setF((x) => ({ ...x, dolar: String(c.venta) }));
+      toast(c.venta === +(dol.venta ?? 0) ? 'La cotización no cambió' : 'Cotización traída: tocá «Guardar cambios» para usarla');
+    } catch {
+      toast('No se pudo traer la cotización: cargala a mano desde bna.com.ar');
+    } finally {
+      setTrayendo(false);
+    }
+  }
 
   async function onGuardar() {
     setGuardando(true);
@@ -52,10 +73,22 @@ export function Ajustes({ cfg, dol, cecos, rol, email, sb, guardar, toast }: Pro
         artVto: f.artVto, artDet: f.artDet.trim(), svoVto: f.svoVto, svoDet: f.svoDet.trim(),
         factor: numOr(f.factor, 0.67), factorAnual: numOr(f.factorAnual, 0.67), diasBase: numOr(f.diasBase, 22),
       });
-      const list = parsearCecos(f.cecos);
+      const { errores, lista: list } = validarCecos(f.cecos);
+      if (Object.keys(errores).length) {
+        toast('Revisá los centros de costo marcados en rojo');
+        document.querySelector('.cc-tabla tr.err input')?.scrollIntoView({ block: 'center' });
+        (document.querySelector('.cc-tabla tr.err input') as HTMLInputElement | null)?.focus();
+        return;
+      }
       if (JSON.stringify(list) !== JSON.stringify(cecos)) await guardar('config/cecos', { list: list.map((k) => ({ cc: k[0], nombre: k[1] })) });
       const dv = +f.dolar;
-      if (dv > 0 && dv !== +(dol.venta ?? 0)) await guardar('config/dolar', { venta: dv, compra: dol.compra ?? null, fecha: today(), hora: '', fuente: 'Cargada a mano' });
+      // si el valor es el que trajo el botón, se guarda con su fecha y hora; si lo escribieron, queda como cargado a mano
+      const deApi = !!traida && traida.venta === dv;
+      if (dv > 0 && (dv !== +(dol.venta ?? 0) || (deApi && traida!.fecha !== dol.fecha)))
+        await guardar('config/dolar', deApi
+          ? { venta: dv, compra: traida!.compra, fecha: traida!.fecha || today(), hora: traida!.hora, fuente: 'Banco Nación (vía DolarApi)' }
+          : { venta: dv, compra: null, fecha: today(), hora: '', fuente: 'Cargada a mano' });
+      setTraida(null);
       toast('Guardado');
     } catch {
       toast('No se pudo guardar');
@@ -90,14 +123,28 @@ export function Ajustes({ cfg, dol, cecos, rol, email, sb, guardar, toast }: Pro
             <span class="hint">Proporción del valor de mercado (0,67 = 67 %)</span></label>
           <label class="f">Días para el valor diario<input type="number" id="aB" {...campo('diasBase')} />
             <span class="hint">El valor mensual se divide por esta cantidad de días</span></label>
-          <label class="f">Dólar Banco Nación (billete, venta)<input type="number" id="aDv" {...campo('dolar')} />
+          <div class="f">
+            <label for="aDv">Dólar Banco Nación (billete, venta)</label>
+            <div class="aj-dol">
+              <input type="number" id="aDv" {...campo('dolar')} />
+              <button type="button" class="sec" id="aDt" disabled={!admin || trayendo} onClick={onTraer}
+                title="Consulta la cotización actual del Banco Nación; se guarda recién al tocar «Guardar cambios»">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" /></svg>
+                {trayendo ? 'Consultando…' : 'Traer cotización'}
+              </button>
+            </div>
             <span class="hint">
-              {dol.fecha ? `Actualizado el ${fd(dol.fecha)}${dol.hora ? ' ' + dol.hora : ''} · ` : ''}consultalo en{' '}
-              <a href="https://www.bna.com.ar/Personas" target="_blank" rel="noopener">bna.com.ar</a> (Billetes, venta)
-            </span></label>
+              {traida && +f.dolar === traida.venta
+                ? <><b>Sin guardar:</b> Banco Nación{traida.fecha ? `, ${fd(traida.fecha)}${traida.hora ? ' ' + traida.hora : ''}` : ''}{traida.compra ? ` · compra $${traida.compra}` : ''}</>
+                : <>
+                  {dol.fecha ? `Actualizado el ${fd(dol.fecha)}${dol.hora ? ' ' + dol.hora : ''}${dol.fuente ? ' · ' + dol.fuente : ''} · ` : ''}
+                  o consultalo en <a href="https://www.bna.com.ar/Personas" target="_blank" rel="noopener">bna.com.ar</a> (Billetes, venta)
+                </>}
+            </span>
+          </div>
         </div>
-        <label class="f aj-cc">Centros de costo<span class="hint">Uno por línea, con el formato "CC - Nombre"</span>
-          <textarea id="aC" style={{ minHeight: '220px' }} {...campo('cecos')} /></label>
+        <CentrosCosto filas={f.cecos} guardados={cecos} editable={admin}
+          cambiar={(fn) => { setSucio(true); setF((x) => ({ ...x, cecos: fn(x.cecos) })); }} toast={toast} />
         <p class="aj-guardar">
           <button id="aG" disabled={!admin || guardando} onClick={onGuardar}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
           {!admin && <span class="status">Solo un administrador puede cambiar los ajustes.</span>}
@@ -118,6 +165,123 @@ export function Ajustes({ cfg, dol, cecos, rol, email, sb, guardar, toast }: Pro
         <li><Badge nivel="info" texto="Excepción" /><span>Si Gerencia autoriza, la entrega se puede registrar igual dejando el motivo; queda marcada "Con excepción".</span></li>
       </ul>
     </>
+  );
+}
+
+/** Editor de centros de costo: tabla con búsqueda, alta, baja, orden y pegado masivo. Se guarda con «Guardar cambios». */
+function CentrosCosto({ filas, guardados, editable, cambiar, toast }: {
+  filas: FilaCC[]; guardados: Cecos; editable: boolean;
+  cambiar: (fn: (f: FilaCC[]) => FilaCC[]) => void; toast: (m: string) => void;
+}) {
+  const [q, setQ] = useState('');
+  const [pegar, setPegar] = useState(false);
+  const [texto, setTexto] = useState('');
+  const nuevo = useRef<number | null>(null);
+  const { errores, lista } = useMemo(() => validarCecos(filas), [filas]);
+  const cambios = useMemo(() => {
+    const g = new Map(guardados.map(([c, n]) => [c, n]));
+    const l = new Map(lista.map(([c, n]) => [c, n]));
+    let n = 0;
+    l.forEach((v, k) => { if (g.get(k) !== v) n++; });
+    g.forEach((_, k) => { if (!l.has(k)) n++; });
+    return n;
+  }, [lista, guardados]);
+  const ql = q.trim().toLowerCase();
+  const vis = filas.filter((x) => !ql || nuevo.current === x.id || `${x.cc} ${x.nombre}`.toLowerCase().includes(ql));
+
+  useEffect(() => {
+    if (nuevo.current == null) return;
+    const el = document.querySelector(`.cc-tabla tr[data-id="${nuevo.current}"] input`) as HTMLInputElement | null;
+    el?.scrollIntoView({ block: 'nearest' });
+    el?.focus();
+    nuevo.current = null;
+  }, [filas.length]);
+
+  const editar = (id: number, k: 'cc' | 'nombre', v: string) => cambiar((fs) => fs.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const agregar = () => { const id = Date.now(); nuevo.current = id; cambiar((fs) => [...fs, { id, cc: '', nombre: '' }]); };
+  const quitar = (x: FilaCC) => cambiar((fs) => fs.filter((y) => y.id !== x.id));
+  const ordenar = () => cambiar((fs) => {
+    const vacias = fs.filter((x) => !x.cc.trim());
+    const orden = ordenarCecos(fs.filter((x) => x.cc.trim()).map((x) => [x.cc, String(x.id)])).map(([, id]) => fs.find((x) => String(x.id) === id)!);
+    return [...orden, ...vacias];
+  });
+  const aplicarPegado = () => {
+    const r = fusionarCecos(lista, texto);
+    if (!r.nuevos && !r.actualizados) { toast('No había centros de costo nuevos ni nombres distintos'); return; }
+    cambiar(() => aFilas(r.lista));
+    setTexto(''); setPegar(false);
+    toast(`${r.nuevos} nuevo${r.nuevos === 1 ? '' : 's'} y ${r.actualizados} actualizado${r.actualizados === 1 ? '' : 's'}: tocá «Guardar cambios» para guardarlos`);
+  };
+  const nErr = Object.keys(errores).length;
+
+  return (
+    <section class="cc" aria-labelledby="ccT">
+      <div class="cc-h">
+        <div>
+          <h2 class="aj-t" id="ccT">Centros de costo</h2>
+          <p class="status">
+            {lista.length} centro{lista.length === 1 ? '' : 's'} de costo · se usan al entregar vehículos, en los viajes y en la imputación.
+            {cambios > 0 && <> <span class="cc-camb">{cambios} cambio{cambios === 1 ? '' : 's'} sin guardar</span></>}
+          </p>
+        </div>
+      </div>
+      <div class="cc-bar">
+        <input class="search" type="search" placeholder="Buscar por código u obra…" aria-label="Buscar centro de costo" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+        {editable && <>
+          <button type="button" class="sec" onClick={ordenar} title="Ordenar la lista por código">Ordenar por código</button>
+          <button type="button" class="sec" aria-expanded={pegar} onClick={() => setPegar(!pegar)}>Pegar lista</button>
+          <button type="button" id="ccAdd" onClick={agregar}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Agregar
+          </button>
+        </>}
+      </div>
+      {pegar && (
+        <div class="cc-pegar">
+          <label class="f">Pegá una lista, un centro de costo por línea con el formato «CC - Nombre» (se puede copiar de Excel)
+            <textarea id="ccTxt" rows={6} value={texto} onInput={(e) => setTexto(e.currentTarget.value)} placeholder={'8730 - YPF TDS\n587 - TM Sora - Dock'} />
+          </label>
+          <p class="status">Los códigos nuevos se agregan y los que ya están toman el nombre pegado. No se borra nada.</p>
+          <div class="cc-pegar-acc">
+            <button type="button" class="sec" onClick={() => { setPegar(false); setTexto(''); }}>Cancelar</button>
+            <button type="button" disabled={!texto.trim()} onClick={aplicarPegado}>Agregar a la lista</button>
+          </div>
+        </div>
+      )}
+      {nErr > 0 && <p class="cc-aviso" role="alert"><Badge nivel="bad" texto={String(nErr)} /> Hay centros de costo con errores: corregilos para poder guardar.</p>}
+      {filas.length ? (
+        <div class="cc-scroll">
+          <table class="cc-tabla">
+            <thead><tr><th class="cc-c">Código</th><th>Obra / nombre</th>{editable && <th class="cc-x"><span class="vh">Quitar</span></th>}</tr></thead>
+            <tbody>
+              {vis.map((x) => (
+                <tr key={x.id} data-id={x.id} class={errores[x.id] ? 'err' : ''}>
+                  <td class="cc-c">
+                    <input value={x.cc} disabled={!editable} inputMode="numeric" aria-label="Código" aria-invalid={!!errores[x.id]}
+                      onInput={(e) => editar(x.id, 'cc', e.currentTarget.value)} />
+                  </td>
+                  <td>
+                    <input value={x.nombre} disabled={!editable} aria-label={'Nombre del centro de costo ' + x.cc}
+                      onInput={(e) => editar(x.id, 'nombre', e.currentTarget.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); agregar(); } }} />
+                    {errores[x.id] && <small class="cc-err">{errores[x.id]}</small>}
+                  </td>
+                  {editable && (
+                    <td class="cc-x">
+                      <button type="button" class="cc-del" title={'Quitar ' + (x.cc || 'fila')} aria-label={'Quitar ' + (x.cc || 'fila vacía')} onClick={() => quitar(x)}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" /></svg>
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {!vis.length && <tr><td colSpan={3} class="cc-vacio">Ningún centro de costo coincide con «{q}».</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p class="empty">Todavía no hay centros de costo cargados.{editable && ' Tocá «Agregar» o «Pegar lista».'}</p>
+      )}
+    </section>
   );
 }
 

@@ -33,5 +33,43 @@ export const parsearCecos = (txt: string): Cecos =>
       return k ? [k[1], k[2].trim()] : [l, ''];
     });
 
+/** fila del editor de centros de costo (id solo para la interfaz) */
+export interface FilaCC { id: number; cc: string; nombre: string }
+
+/** Revisa las filas del editor: códigos repetidos o faltantes. Las filas vacías se ignoran.
+ *  Devuelve los errores por id de fila y la lista limpia para guardar. */
+export function validarCecos(filas: FilaCC[]): { errores: Record<number, string>; lista: Cecos } {
+  const errores: Record<number, string> = {};
+  const vistos = new Map<string, number>();
+  const lista: Cecos = [];
+  for (const f of filas) {
+    const cc = f.cc.trim(), nombre = f.nombre.trim().replace(/\s+/g, ' ');
+    if (!cc && !nombre) continue;
+    if (!cc) { errores[f.id] = 'Falta el código'; continue; }
+    if (/\s/.test(cc)) { errores[f.id] = 'El código no puede tener espacios'; continue; }
+    const k = cc.toLowerCase();
+    if (vistos.has(k)) { errores[f.id] = `El código ${cc} está repetido`; errores[vistos.get(k)!] ||= `El código ${cc} está repetido`; continue; }
+    vistos.set(k, f.id);
+    lista.push([cc, nombre]);
+  }
+  return { errores, lista };
+}
+
+/** Suma una lista pegada (texto «CC - Nombre») a la actual: agrega los códigos nuevos y actualiza el nombre de los que ya estaban. */
+export function fusionarCecos(actual: Cecos, pegado: string): { lista: Cecos; nuevos: number; actualizados: number } {
+  const lista: Cecos = actual.map(([c, n]) => [c, n]);
+  let nuevos = 0, actualizados = 0;
+  for (const [cc, nombre] of parsearCecos(pegado)) {
+    const i = lista.findIndex(([c]) => c.toLowerCase() === cc.toLowerCase());
+    if (i < 0) { lista.push([cc, nombre]); nuevos++; }
+    else if (nombre && lista[i][1] !== nombre) { lista[i] = [lista[i][0], nombre]; actualizados++; }
+  }
+  return { lista, nuevos, actualizados };
+}
+
+/** orden natural por código (587 antes que 8730) */
+export const ordenarCecos = (c: Cecos): Cecos =>
+  [...c].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }));
+
 /** número de un campo; vacío, cero o inválido usa el valor por defecto */
 export const numOr = (v: string, def: number): number => +v || def;
