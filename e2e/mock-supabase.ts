@@ -9,6 +9,8 @@ import datos from './datos.json';
 const FOTOS = new Map<string, string>();
 export function createClient() {
   const T = JSON.parse(JSON.stringify(datos));
+  // localStorage 'e2e-extra' = JSON con más filas de flota_docs (para probar casos que los datos de base no tienen)
+  try { T.flota_docs.push(...JSON.parse(localStorage.getItem('e2e-extra') || '[]')); } catch { /* sin extras */ }
   T.usuarios_flota ||= [
     { email: 'diego.jimenez@cimsaservicios.com', nombre: 'Diego Jimenez', rol: 'admin' },
     { email: 'logistica@cimsaservicios.com', nombre: null, rol: 'editor' },

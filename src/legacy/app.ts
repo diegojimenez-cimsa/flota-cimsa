@@ -12,6 +12,8 @@ import { sb } from '../lib/supabase';
 import { ACCION, cargarRegistro, hDetalle, hFecha, hUsr } from '../lib/historial';
 import { Historial } from '../components/Historial';
 import { Ajustes } from '../components/Ajustes';
+import { Inicio } from '../components/Inicio';
+import { indicadores, ordenarAvisos } from '../lib/inicio';
 import { ROLES } from '../lib/ajustes';
 import { paginadorHTML, paginar } from '../lib/paginado';
 import { loaderHTML } from '../lib/loader';
@@ -106,50 +108,28 @@ function render(){entUpd=null;nav();soltarPreact(SBERR||AUTHMODE||!DB?'':view())
  if(loaded<COLS.length){m.innerHTML=loaderHTML('Cargando datos…');return}
  ({inicio:vInicio,entregar:vEntregar,ajustes:vAjustes,historial:vHistorial,imputaciones:vImput}[v]||vLista)(m,v)}
 
-/* página actual de «Requiere atención» (se conserva al volver a Inicio) */
-let alPag=0;const AL_POR_PAG=10;
-function vInicio(m){const act=S.vehiculos.filter(v=>v.estado!=='Baja');const enUso=act.filter(v=>openEnt(v.id).length);const pers=S.personas;const aptos=pers.filter(p=>perCheck(p).ok);
- const al=[];
- let sinF=0;for(const v of act)for(const a of vehAlerts(v)){if(a.m.startsWith('Faltan fechas')){sinF++;continue}al.push([a.l,vName(v),a.m,'vehiculos',v.id])}
- if(sinF)al.push(['warn',sinF+' unidades','sin fechas de VTV, seguro o matafuego cargadas','vehiculos','']);
- for(const p of pers){const c=perCheck(p);c.bad.forEach(x=>al.push(['bad',p.nombre,x,'personas',p.id]));c.warn.filter(x=>/Licencia|Reincid/.test(x)).forEach(x=>al.push(['warn',p.nombre,x,'personas',p.id]))}
- for(const e of S.entregas){const[l,t]=entEstado(e);if(l==='bad'||l==='warn')al.push([l,vName(veh(e.vehiculo)),t+' · '+(pName(e.persona)||'')+' · '+fd(e.fecha),'entregas',e.id])}
- for(const d of S.desvios)if(d.estado!=='Cerrado')al.push([desVenc(d)?'bad':'warn',vName(veh(d.vehiculo)),'Desvío '+(d.estado||'').toLowerCase()+' del '+fd(d.fecha)+(d.compromiso?' · comprometido para el '+fd(d.compromiso):' · sin fecha comprometida')+(d.responsable?' · '+d.responsable:''),'desvios',d.id]);
- for(const i of S.infracciones){const[l,t]=sugerida(i);if(!i.persona)al.push(['bad',vName(veh(i.vehiculo)),'Infracción del '+fd(i.fecha)+' sin conductor identificado','infracciones',i.id]);else if(!i.sancion)al.push(['warn',pName(i.persona),'Infracción del '+fd(i.fecha)+' sin sanción aplicada (sugerida: '+t+')','infracciones',i.id])}
- for(const s of S.siniestros){const[l,t]=plazo(s);if(l==='bad')al.push(['bad',vName(veh(s.vehiculo)),'Siniestro del '+fd(s.fecha)+': '+t.toLowerCase(),'siniestros',s.id]);if(s.estado!=='Cerrado'&&l!=='bad')al.push(['info',vName(veh(s.vehiculo)),'Siniestro del '+fd(s.fecha)+' '+(s.estado||'').toLowerCase(),'siniestros',s.id])}
- if(CFG.artVto&&dn(CFG.artVto)-dn(today())<=30)al.push(['bad','ART','Contrato vence el '+fd(CFG.artVto),'ajustes','']);
- if(CFG.svoVto&&dn(CFG.svoVto)-dn(today())<=30)al.push(['bad','Seguro de vida','Póliza vence el '+fd(CFG.svoVto),'ajustes','']);
- const ord={bad:0,warn:1,info:2};al.sort((a,b)=>ord[a[0]]-ord[b[0]]);
- const nb=al.filter(a=>a[0]==='bad').length;
- const alP=paginar(al,alPag,AL_POR_PAG);alPag=alP.pag;
- const nTaller=act.filter(v=>v.estado==='En taller').length,nWarn=al.filter(a=>a[0]==='warn').length;
- /* saludo con accesos rápidos, números en una franja (cada uno lleva a su sección) y debajo avisos y entregas */
- const IC={llave:'<path d="M14 7a4 4 0 1 1-3.5 6H8v2H6v2H3v-3l6.5-6.5A4 4 0 0 1 14 7z"/><circle cx="15" cy="9" r="1"/>',vuelve:'<path d="M9 14l-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 0 10h-3"/>',cam:'<path d="M2 15V6h11v9M13 9h4l3 3v3h-7"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',fl:'<path d="M9 6l6 6-6 6"/>'};
- const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
- const K=(n,txt,href,est='',pie='')=>`<a class="ks ${est}" href="${href}"><span>${txt}</span><b>${n}</b>${pie?`<em>${pie}</em>`:'<em class="vacio"></em>'}</a>`;
- const h=new Date().getHours(),nom=(nombreDeEmail(USER?.email||'')||'').split(' ')[0];
- const hoy=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
- const disp=act.filter(v=>v.estado==='Activo'&&!openEnt(v.id).length).length;
- const resumen=[enUso.length===1?'1 unidad afuera':enUso.length+' unidades afuera',nb?(nb===1?'1 alerta para resolver':nb+' alertas para resolver'):nWarn?(nWarn===1?'1 aviso para revisar':nWarn+' avisos para revisar'):'nada urgente'].join(', ');
- const hace=f=>{const d=dn(today())-dn(f);return d<=0?'desde hoy':d===1?'hace 1 día':'hace '+d+' días'};
- m.innerHTML=`<div class="ini-top"><div><h1>${h<13?'Buen día':h<20?'Buenas tardes':'Buenas noches'}${nom?', '+esc(nom):''}</h1><p>${hoy[0].toUpperCase()+hoy.slice(1)} · ${resumen}</p></div>
- ${canWrite?`<div class="ini-acc"><a class="pri" href="#entregar">${svg('llave')}Entregar vehículo</a><a href="#entregas">${svg('vuelve')}Registrar devolución</a><a href="#viajes" data-nuevo>${svg('cam')}Agregar viaje</a></div>`:''}</div>
- <div class="kstrip">
- ${K(act.filter(v=>v.estado==='Activo').length,'Unidades activas','#vehiculos','info','de '+act.length+' en la flota')}
- ${K(enUso.length,'Entregadas ahora','#entregas','',enUso.length?'Ver entregas':'')}
- ${K(disp,'Disponibles','#entregar','',canWrite&&disp?'Entregar una':'')}
- ${K(nTaller,'En taller','#vehiculos',nTaller?'warn':'',nTaller?act.filter(v=>v.estado==='En taller').map(v=>vName(v).split(' · ')[0]).slice(0,2).join(', ')+(nTaller>2?'…':''):'')}
- ${K(aptos.length+'/'+pers.length,'Personas habilitadas','#personas',aptos.length<pers.length?'warn':'ok',aptos.length<pers.length?(pers.length-aptos.length)+' sin habilitar':'Todas en regla')}
- ${K(nb,'Alertas críticas','#atencion',nb?'alert':'ok',nb?'Ver cuáles':nWarn?nWarn+' para revisar':'Todo en orden')}</div>
- <div class="cols ini-cols"><section id="atencion-sec" class="ini-card"><div class="ini-card-h"><h2>Requiere atención</h2>${nb?`<span class="ini-tag">${nb===1?'1 bloquea':nb+' bloquean'}</span>`:''}</div>
- ${al.length?`<ul class="ini-av">${alP.items.map(a=>`<li data-go="${a[3]}" data-id="${esc(a[4])}" tabindex="0">${B(a[0],a[0]==='bad'?'Crítico':a[0]==='warn'?'Atención':'Info')}<span class="ini-av-t"><b>${esc(a[1])}</b><small>${esc(a[2])}</small></span>${svg('fl')}</li>`).join('')}</ul>`:'<p class="empty">Todo en orden.</p>'}${alP.paginas>1?`<div class="ini-pag">${paginadorHTML(alP,'alP')}</div>`:''}</section>
- <section class="ini-card"><div class="ini-card-h"><h2>Dónde está cada unidad</h2><span class="ini-sub">${enUso.length} afuera · ${act.length-enUso.length} en base</span></div>
- ${enUso.length?`<div class="scroll"><table class="stack"><thead><tr><th>Unidad</th><th>Conductor</th><th>CC / Obra</th><th>Desde</th></tr></thead><tbody>${enUso.map(v=>{const e=openEnt(v.id)[0];return`<tr data-go="entregas" data-id="${esc(e.id)}"><td data-l="Unidad"><b class="nw">${esc(vName(v))}</b></td><td data-l="Conductor">${esc(pName(e.persona)||'—')}</td><td data-l="CC / Obra">${esc(e.cc||'—')}${e.obra?'<br><small class="status">'+esc(e.obra)+'</small>':''}</td><td data-l="Desde" class="nw">${fd(e.fecha)}<br><small class="status">${hace(e.fecha)}</small></td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">No hay unidades entregadas.</p>'}</section></div>`;
- const nv=m.querySelector('[data-nuevo]');if(nv)nv.onclick=()=>setTimeout(()=>$('#nuevo')?.click(),80);
- m.querySelectorAll('.ini-av li').forEach(li=>li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();li.click()}});
- m.querySelectorAll('#alP [data-pag]').forEach(b=>b.onclick=()=>{alPag=+b.dataset.pag;vInicio(m);m.querySelector('#atencion-sec')?.scrollIntoView({block:'nearest'})});
- const ka=m.querySelector('a.ks[href="#atencion"]');ka.onclick=e=>{e.preventDefault();$('#atencion-sec').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})};
- m.querySelectorAll('[data-go]').forEach(li=>li.onclick=()=>{const c=li.dataset.go,id=li.dataset.id;if(c==='ajustes'||!id){location.hash=c;return}const d=S[c].find(x=>x.id===id);if(d)openForm(c,d)})}
+/* La solapa Inicio ya está en Preact (src/components/Inicio.tsx); acá se juntan los datos que muestra. */
+function datosInicio(){const act=S.vehiculos.filter(v=>v.estado!=='Baja');const enUso=act.filter(v=>openEnt(v.id).length);const pers=S.personas;const aptos=pers.filter(p=>perCheck(p).ok);
+ const al=[],A=(nivel,titulo,detalle,seccion,id)=>al.push({nivel,titulo,detalle,seccion,id:id||''});
+ let sinF=0;for(const v of act)for(const a of vehAlerts(v)){if(a.m.startsWith('Faltan fechas')){sinF++;continue}A(a.l,vName(v),a.m,'vehiculos',v.id)}
+ if(sinF)A('warn',sinF+' unidades','sin fechas de VTV, seguro o matafuego cargadas','vehiculos','');
+ for(const p of pers){const c=perCheck(p);c.bad.forEach(x=>A('bad',p.nombre,x,'personas',p.id));c.warn.filter(x=>/Licencia|Reincid/.test(x)).forEach(x=>A('warn',p.nombre,x,'personas',p.id))}
+ for(const e of S.entregas){const[l,t]=entEstado(e);if(l==='bad'||l==='warn')A(l,vName(veh(e.vehiculo)),t+' · '+(pName(e.persona)||'')+' · '+fd(e.fecha),'entregas',e.id)}
+ for(const d of S.desvios)if(d.estado!=='Cerrado')A(desVenc(d)?'bad':'warn',vName(veh(d.vehiculo)),'Desvío '+(d.estado||'').toLowerCase()+' del '+fd(d.fecha)+(d.compromiso?' · comprometido para el '+fd(d.compromiso):' · sin fecha comprometida')+(d.responsable?' · '+d.responsable:''),'desvios',d.id);
+ for(const i of S.infracciones){const[l,t]=sugerida(i);if(!i.persona)A('bad',vName(veh(i.vehiculo)),'Infracción del '+fd(i.fecha)+' sin conductor identificado','infracciones',i.id);else if(!i.sancion)A('warn',pName(i.persona),'Infracción del '+fd(i.fecha)+' sin sanción aplicada (sugerida: '+t+')','infracciones',i.id)}
+ for(const s of S.siniestros){const[l,t]=plazo(s);if(l==='bad')A('bad',vName(veh(s.vehiculo)),'Siniestro del '+fd(s.fecha)+': '+t.toLowerCase(),'siniestros',s.id);if(s.estado!=='Cerrado'&&l!=='bad')A('info',vName(veh(s.vehiculo)),'Siniestro del '+fd(s.fecha)+' '+(s.estado||'').toLowerCase(),'siniestros',s.id)}
+ if(CFG.artVto&&dn(CFG.artVto)-dn(today())<=30)A('bad','ART','Contrato vence el '+fd(CFG.artVto),'ajustes','');
+ if(CFG.svoVto&&dn(CFG.svoVto)-dn(today())<=30)A('bad','Seguro de vida','Póliza vence el '+fd(CFG.svoVto),'ajustes','');
+ const avisos=ordenarAvisos(al);
+ const taller=act.filter(v=>v.estado==='En taller');
+ const afuera=enUso.map(v=>{const e=openEnt(v.id)[0];return{entrega:e.id,unidad:vName(v),conductor:pName(e.persona)||'',cc:e.cc||'',obra:e.obra||'',desde:fd(e.fecha),dias:dn(today())-dn(e.fecha)}});
+ return{avisos,afuera,enFlota:act.length,indicadores:indicadores({activas:act.filter(v=>v.estado==='Activo').length,enFlota:act.length,afuera:enUso.length,
+  disponibles:act.filter(v=>v.estado==='Activo'&&!openEnt(v.id).length).length,enTaller:taller.map(v=>vName(v).split(' · ')[0]),aptas:aptos.length,personas:pers.length,
+  criticas:avisos.filter(a=>a.nivel==='bad').length,avisos:avisos.filter(a=>a.nivel==='warn').length,puedeEditar:!!canWrite})}}
+function vInicio(m){let root=m.querySelector(':scope > [data-preact="inicio"]');if(!root){m.innerHTML='<div data-preact="inicio"></div>';root=m.firstChild}
+ preactRender(h(Inicio,{...datosInicio(),nombre:(nombreDeEmail(USER?.email||'')||'').split(' ')[0],puedeEditar:!!canWrite,
+  abrir:(c,id)=>{if(c==='ajustes'||!id){location.hash=c;return}const d=S[c]?.find(x=>x.id===id);if(d)openForm(c,d)},
+  nuevoViaje:()=>setTimeout(()=>$('#nuevo')?.click(),80)}),root)}
 
 function opts(list,sel,lab,empty){return(empty!=null?`<option value="">${esc(empty)}</option>`:'')+list.map(x=>`<option value="${esc(x.id)}" ${x.id===sel?'selected':''}>${esc(lab(x))}</option>`).join('')}
 const vehSorted=()=>[...S.vehiculos].sort((a,b)=>(a.movil||999)-(b.movil||999)||String(a.patente).localeCompare(b.patente));
