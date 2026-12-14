@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'preact/hooks';
 import { fd, today } from '../lib/format';
-import { nombreDeEmail } from '../lib/perfil';
+import { inactivo, nombreDeEmail, textoIngreso } from '../lib/perfil';
 import { ROLES, cecosTexto, errUsr, numOr, parsearCecos, type Cecos, type Rol } from '../lib/ajustes';
 import { Badge } from './Historial';
 
@@ -125,17 +125,36 @@ interface Usuario { email: string; nombre: string | null; rol: Rol }
 
 const OpcionesRol = () => <>{(Object.keys(ROLES) as Rol[]).map((k) => <option value={k}>{ROLES[k][0]}</option>)}</>;
 
+function IngresoCelda({ i }: { i?: { ultimo: string | null; cuenta: boolean } }) {
+  const cuenta = i?.cuenta ?? false;
+  const txt = textoIngreso(i?.ultimo, cuenta);
+  const titulo = i?.ultimo ? new Date(i.ultimo).toLocaleString('es-AR') : undefined;
+  return (
+    <td data-l="Último ingreso" class="nw">
+      {!cuenta ? <Badge nivel="warn" texto={txt} />
+        : !i?.ultimo ? <span class="status">{txt}</span>
+        : <span title={titulo}>{txt}{inactivo(i.ultimo) && <><br /><small class="status">Más de un mes sin entrar</small></>}</span>}
+    </td>
+  );
+}
+
 /** usuarios habilitados (tabla usuarios_flota); las reglas las aplica la base, acá solo se muestran */
 function Usuarios({ sb, email, toast }: { sb: SupabaseClient; email: string; toast: (m: string) => void }) {
   const me = email.toLowerCase();
   const [lista, setLista] = useState<Usuario[] | null | 'error'>(null);
   const [ocupado, setOcupado] = useState('');
   const [nuevo, setNuevo] = useState({ email: '', nombre: '', rol: 'editor' as Rol });
+  // último ingreso por email (función ultimos_ingresos de la base, solo para administradores); null = no disponible
+  const [ingresos, setIngresos] = useState<Record<string, { ultimo: string | null; cuenta: boolean }> | null>(null);
 
   async function cargar() {
     const { data, error } = await sb.from('usuarios_flota').select('email,nombre,rol').order('email');
     setLista(error ? 'error' : ((data || []) as Usuario[]));
     setOcupado('');
+    const r = await sb.rpc('ultimos_ingresos');
+    if (r.error || !Array.isArray(r.data)) { setIngresos(null); return; }
+    setIngresos(Object.fromEntries((r.data as { email: string; ultimo_ingreso: string | null; tiene_cuenta: boolean }[])
+      .map((x) => [x.email.toLowerCase(), { ultimo: x.ultimo_ingreso, cuenta: x.tiene_cuenta }])));
   }
   useEffect(() => { cargar(); }, []);
 
@@ -182,13 +201,14 @@ function Usuarios({ sb, email, toast }: { sb: SupabaseClient; email: string; toa
       </ul>
       <div class="scroll">
         <table class="stack">
-          <thead><tr><th style={{ width: '55%' }}>Usuario</th><th>Rol</th><th></th></tr></thead>
+          <thead><tr><th style={{ width: ingresos ? '40%' : '55%' }}>Usuario</th>{ingresos && <th>Último ingreso</th>}<th>Rol</th><th></th></tr></thead>
           <tbody>
             {lista.map((u) => {
               const yo = u.email.toLowerCase() === me;
               return (
                 <tr key={u.email}>
                   <td data-l="Usuario"><b>{u.nombre || nombreDeEmail(u.email) || u.email}</b><br /><small class="status">{u.email}</small></td>
+                  {ingresos && <IngresoCelda i={ingresos[u.email.toLowerCase()]} />}
                   <td data-l="Rol">
                     <select data-rol={u.email} aria-label={'Rol de ' + u.email} value={u.rol} disabled={ocupado === u.email}
                       onChange={(e) => cambiarRol(u, e.currentTarget.value as Rol, e.currentTarget)}>

@@ -86,18 +86,19 @@ function plazo(s){if(!s.fechaDen)return dn(today())-dn(s.fecha)>2?['bad','Vencid
 /* ---------- vistas ---------- */
 /* navegación: barra lateral por grupos (propuesta L) o la franja de solapas de arriba (la de antes).
    Se elige en el menú del perfil y queda guardada en este navegador. */
-const NAV_GRUPOS=[['Operación',['inicio','entregar','entregas','viajes']],['Flota',['vehiculos','personas','service']],['Control',['desvios','infracciones','siniestros']],['Gestión',['imputaciones','historial','ajustes']]];
+const NAV_GRUPOS=[['Operación',['inicio','entregas','viajes']],['Flota',['vehiculos','personas']],['Control',['desvios','infracciones','siniestros']],['Gestión',['service','imputaciones','historial','ajustes']]];
 const NAV_IC={inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',entregar:'<path d="M14 7a4 4 0 1 1-3.5 6H8v2H6v2H3v-3l6.5-6.5A4 4 0 0 1 14 7z"/><circle cx="15" cy="9" r="1"/>',entregas:'<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',viajes:'<path d="M2 6h12v10H2z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',vehiculos:'<path d="M5 16v-5l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><path d="M5 11h14"/>',personas:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',service:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',desvios:'<path d="M12 3l10 18H2z"/><path d="M12 10v4"/><path d="M12 17v.5"/>',infracciones:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h4"/>',siniestros:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6"/><path d="M12 16v.5"/>',imputaciones:'<path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',historial:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ajustes:'<path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/>'};
 const navModo=()=>{try{return localStorage.getItem('flota-nav')==='arriba'?'arriba':'lateral'}catch(e){return 'lateral'}};
 function cerrarSide(){document.body.classList.remove('side-abierta');$('#menuBtn')?.setAttribute('aria-expanded','false');const f=$('#sideFondo');if(f)f.hidden=true}
 function aplicarNav(m){try{localStorage.setItem('flota-nav',m)}catch(e){}document.body.classList.toggle('nav-lat',m==='lateral');cerrarSide()}
 document.body.classList.toggle('nav-lat',navModo()==='lateral');
-function nav(){const cur=view();$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('');
+/* «entregar» (el circuito guiado) es parte de Entregas: no tiene ítem propio y marca Entregas como sección actual */
+function nav(){const cur=view()==='entregar'?'entregas':view();$('#nav').innerHTML=TABS.filter(([k])=>k!=='entregar').map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('');
  const lbl=Object.fromEntries(TABS),cnt={entregas:S.entregas.filter(e=>!e.fechaDev).length,desvios:S.desvios.filter(d=>d.estado!=='Cerrado').length};
  const em=USER?.email||'';
  $('#side').innerHTML=`<a class="side-brand" href="#inicio"><img src="/logo-cimsa-oscuro.png" alt="CIMSA" width="226" height="109"><span><small>Logística</small><b>Gestión de flota</b></span></a>
  <nav aria-label="Secciones">${NAV_GRUPOS.map(([g,ks])=>`<h2>${g}</h2><ul>${ks.filter(k=>lbl[k]).map(k=>`<li><a href="#${k}"${k===cur?' class="on" aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${NAV_IC[k]||''}</svg><span>${lbl[k]}</span>${cnt[k]?`<span class="cnt" title="${cnt[k]} abiertos">${cnt[k]}</span>`:''}</a></li>`).join('')}</ul>`).join('')}</nav>
- ${em?`<div class="side-usr"><span class="avatar" aria-hidden="true">${esc(iniciales(em))}</span><span><b>${esc(nombreDeEmail(em)||em)}</b><small>${esc(ROLES[ROL]?ROLES[ROL][0]:'')}</small></span></div>`:''}`}
+ ${em?`<button type="button" class="side-usr" id="sideUsr" popovertarget="perfil" aria-haspopup="dialog" aria-expanded="${!!$('#perfil')?.matches(':popover-open')}" aria-label="Perfil, tema y menú"><span class="avatar" aria-hidden="true">${esc(iniciales(em))}</span><span class="side-usr-t"><b>${esc(nombreDeEmail(em)||em)}</b><small>${esc(ROLES[ROL]?ROLES[ROL][0]:'')}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5"/></svg></button>`:''}`}
 function refresh(){if(dlg.open)return;if(view()==='entregar'&&$('#eV')&&entUpd){entUpd();return}render()}
 const view=()=>{const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'inicio'};
 function render(){entUpd=null;nav();soltarPreact(SBERR||AUTHMODE||!DB?'':view());const v=view();const m=$('#main');
@@ -135,7 +136,7 @@ function opts(list,sel,lab,empty){return(empty!=null?`<option value="">${esc(emp
 const vehSorted=()=>[...S.vehiculos].sort((a,b)=>(a.movil||999)-(b.movil||999)||String(a.patente).localeCompare(b.patente));
 const perSorted=()=>[...S.personas].sort((a,b)=>String(a.nombre).localeCompare(b.nombre));
 
-function vEntregar(m){let F91=null;m.innerHTML=`<div class="two"><section><h2>Entregar un vehículo</h2>
+function vEntregar(m){let F91=null;m.innerHTML=`<a class="volver" href="#entregas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Entregas</a><div class="two"><section><h2>Entregar un vehículo</h2>
  <p class="status" style="margin-top:-6px">Elegí la unidad y el conductor: la app controla si está en condiciones antes de registrar la entrega.</p>
  <div class="grid">
  <label class="f wide">Vehículo<select id="eV" class="sel-ic sel-veh">${opts(vehSorted().filter(v=>v.estado!=='Baja'),'',vLong,'Elegir vehículo…')}</select></label>
@@ -182,17 +183,26 @@ siniestros:{t:'Siniestros',s:x=>[vName(veh(x.vehiculo)),pName(x.persona),x.lugar
 let vjYM=today().slice(0,7);
 function vLista(m,c){const L=LIST[c];const q=(Q[c]||'').toLowerCase();const vj=c==='viajes';const rows=L.o().filter(x=>(!vj||!vjYM||(x.fecha||'').startsWith(vjYM))&&(!q||L.s(x).toLowerCase().includes(q)));
  m.innerHTML=`<div class="bar"><h2>${L.t}</h2><div class="bar-filtros">${vj?`${selMes('vjM',vjYM,'Todos los meses')}${vjYM?`<button type="button" class="sec" id="vjT" title="Mostrar los viajes de todos los meses">Ver todos</button>`:''}`:''}<input class="search" id="q" placeholder="Buscar…" value="${esc(Q[c]||'')}" aria-label="Buscar"></div><div class="bar-acc">${!DL?'':vj?`${menuDesc([['vjX','Excel del mes',vjYM?'Planilla de imputación de '+esc(nombreMes(vjYM)):'Elegí un mes para descargarla',!vjYM],['xl','Excel de todos los viajes','Con el formato de CIMSA'],['csv','CSV','Todos los viajes, para otros programas']])}`:`${menuDesc([['xl','Excel','La lista completa, con el formato de CIMSA'],['csv','CSV','Para otros programas']])}`}<button id="nuevo" ${canWrite?'':'disabled'}></button></div></div>
+ ${c==='entregas'?afueraHTML():''}
  ${c==='personas'?'<p class="note">Base de todas las personas que manejan vehículos de CIMSA. "Habilitado" controla la licencia vigente, las coberturas de la empresa y las suspensiones; la clase de licencia se controla al entregar cada unidad.</p>':''}
  ${rows.length?`<div class="scroll"><table class="stack"><thead><tr>${L.h.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>`<tr data-id="${esc(x.id)}">${L.r(x).join('')}</tr>`).join('')}</tbody></table></div>`:`<p class="empty">${q?'Sin resultados para la búsqueda.':'Todavía no hay registros.'}</p>`}
  <p class="status" style="margin-top:10px">${vj?`${vjYM?esc(nombreMes(vjYM))+': ':'Todos los meses: '}${rows.length} viaje${rows.length===1?'':'s'} · total ${fm(rows.reduce((t,x)=>t+(+x.valor||0),0))}${q?' (con la búsqueda aplicada)':''}`:`${rows.length} registro${rows.length===1?'':'s'}`}</p>`;
- const nb=$('#nuevo');nb.textContent=c==='entregas'?'Nueva entrega':'Agregar '+NAMES[c];nb.onclick=()=>c==='entregas'?location.hash='entregar':openForm(c,null);
+ const nb=$('#nuevo');if(c==='entregas')nb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7a4 4 0 1 1-3.5 6H8v2H6v2H3v-3l6.5-6.5A4 4 0 0 1 14 7z"/><circle cx="15" cy="9" r="1"/></svg>Entregar vehículo';else nb.textContent='Agregar '+NAMES[c];nb.onclick=()=>c==='entregas'?location.hash='entregar':openForm(c,null);
  $('#q').oninput=e=>{Q[c]=e.target.value;const p=e.target.selectionStart;render();const i=$('#q');i.focus();i.setSelectionRange(p,p)};
+ m.querySelectorAll('.afuera [data-dev]').forEach(b=>b.onclick=()=>{const d=S.entregas.find(x=>x.id===b.dataset.dev);if(d)openDev(d)});
+ m.querySelectorAll('.afuera [data-ver]').forEach(b=>b.onclick=()=>{const d=S.entregas.find(x=>x.id===b.dataset.ver);if(d)openForm('entregas',d)});
  m.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=ev=>{const b=ev.target.closest('[data-dev]'),bf=ev.target.closest('[data-fri]');const d=S[c].find(x=>x.id===tr.dataset.id);if(b){ev.stopPropagation();openDev(d);return}if(bf){ev.stopPropagation();viewFri(d);return}openForm(c,d)});
  const cb=$('#csv');if(cb)cb.onclick=()=>{cb.closest('details')?.removeAttribute('open');csv(c)};const xb=$('#xl');if(xb)xb.onclick=()=>excelLista(c,xb);
  if(vj){$('#vjM').onchange=e=>{vjYM=e.target.value||'';render()};const vt=$('#vjT');if(vt)vt.onclick=()=>{vjYM='';render()};
   const vx=$('#vjX');if(vx)vx.onclick=async()=>{const b=vx,sm=b.querySelector('small'),txt=sm.textContent;b.disabled=true;sm.textContent='Preparando…';
    try{const{blob,archivo}=await planillaViajesMes(S.viajes,vjYM,v=>v.cot?.tarifaNombre||v.detalle||(veh(v.vehiculo)?vName(veh(v.vehiculo)):''));await DL.save({filename:archivo,data:blob});toast('Excel descargado')}
    catch(e){toast(e&&e.code?'Descarga cancelada':'No se pudo generar el Excel')}finally{b.disabled=false;sm.textContent=txt;b.closest('details')?.removeAttribute('open')}}}}
+/* Entregas: tarjetas de las unidades que están afuera ahora, con la devolución a mano */
+function afueraHTML(){const ab=S.entregas.filter(e=>!e.fechaDev).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+ const hace=f=>{const d=dn(today())-dn(f);return d<=0?'desde hoy':d===1?'hace 1 día':'hace '+d+' días'};
+ return`<section class="afuera" aria-labelledby="afueraT"><div class="afuera-h"><h3 id="afueraT">Afuera ahora</h3><span class="status">${ab.length?(ab.length===1?'1 unidad':ab.length+' unidades')+' sin devolver':'Todas las unidades están en base'}</span></div>
+ ${ab.length?`<ul class="afuera-l">${ab.map(e=>{const[l,t]=entEstado(e);return`<li><div class="afuera-t"><b>${esc(vName(veh(e.vehiculo)))}</b><span>${esc(pName(e.persona)||'Sin conductor')}${e.cc?' · CC '+esc(e.cc):''}</span><small>Desde el ${fd(e.fecha)} · ${hace(e.fecha)}${l==='bad'||l==='warn'?' · '+B(l,t):''}</small></div><div class="afuera-a"><button type="button" class="sec sm" data-ver="${esc(e.id)}">Ver</button>${canWrite?`<button type="button" class="sm" data-dev="${esc(e.id)}">Registrar devolución</button>`:''}</div></li>`}).join('')}</ul>`:''}</section>
+ <h3 class="afuera-hist">Historial de entregas y devoluciones</h3>`}
 /* menús desplegables (<details class="menu">): se cierran al tocar afuera o con Escape */
 /* menú «Descargar»: items = [[id, título, aclaración, deshabilitado]] */
 const menuDesc=items=>`<details class="menu"><summary class="sec-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Descargar<svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="menu-list">${items.map(([id,t,sub,dis])=>`<button type="button" id="${id}" ${dis?'disabled':''}><b>${t}</b><small>${sub}</small></button>`).join('')}</div></details>`;
@@ -511,8 +521,11 @@ function initPerfil(){const menu=$('#perfil'),btn=$('#avBtn');
  $('#menuBtn').onclick=()=>{const ab=!document.body.classList.contains('side-abierta');document.body.classList.toggle('side-abierta',ab);$('#menuBtn').setAttribute('aria-expanded',String(ab));$('#sideFondo').hidden=!ab;if(ab)($('#side nav a.on')||$('#side nav a'))?.focus()};
  $('#sideFondo').onclick=cerrarSide;$('#side').addEventListener('click',e=>{if(e.target.closest('a'))cerrarSide()});
  addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('side-abierta')){cerrarSide();$('#menuBtn').focus()}});
- menu.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const r=btn.getBoundingClientRect();menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'});
- menu.addEventListener('toggle',e=>btn.setAttribute('aria-expanded',String(e.newState==='open')));
+ const desdeSide=()=>document.body.classList.contains('nav-lat')&&(innerWidth>900||document.body.classList.contains('side-abierta'))&&$('#sideUsr');
+ menu.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const su=desdeSide();menu.classList.toggle('desde-side',!!su);
+  if(su){const r=su.getBoundingClientRect();menu.style.top='auto';menu.style.right='auto';menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.bottom=(innerHeight-r.top+8)+'px'}
+  else{const r=btn.getBoundingClientRect();menu.style.left='auto';menu.style.bottom='auto';menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'}});
+ menu.addEventListener('toggle',e=>{const ab=String(e.newState==='open');btn.setAttribute('aria-expanded',ab);$('#sideUsr')?.setAttribute('aria-expanded',ab)});
  addEventListener('resize',()=>{if(menu.matches(':popover-open'))menu.hidePopover()})}
 async function start(){if(started)return;
  try{const{data:ok,error}=await SB.rpc('es_usuario_flota');if(!error&&ok===false){SBERR='Tu usuario ('+(USER?.email||'')+') no está habilitado para la flota. Pedí que lo agreguen a la tabla usuarios_flota en Supabase.';$('#status').textContent='Usuario no habilitado';render();return}}catch(e){}

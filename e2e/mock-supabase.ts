@@ -64,6 +64,12 @@ export function createClient() {
     from: qb,
     async rpc(n, a) {
       if (n === 'es_usuario_flota') return { data: true, error: null };
+      if (n === 'ultimos_ingresos') {
+        if ((localStorage.getItem('e2e-rol') || 'admin') !== 'admin') return { data: [], error: null };
+        const h = (d: number, hh = 0) => new Date(Date.now() - d * 86400000 - hh * 3600000).toISOString();
+        const ej: Record<string, [string | null, boolean]> = { 'diego.jimenez@cimsaservicios.com': [h(0, 1), true], 'logistica@cimsaservicios.com': [h(42), true] };
+        return { data: T.usuarios_flota.map((u) => ({ email: u.email, ultimo_ingreso: ej[u.email]?.[0] ?? null, tiene_cuenta: ej[u.email]?.[1] ?? false })), error: null };
+      }
       if (n === 'rol_flota') return { data: localStorage.getItem('e2e-rol') || 'admin', error: null };
       if (n === 'flota_merge') {
         const r = T.flota_docs.find((x) => x.coleccion === a.p_coleccion && x.id === a.p_id);

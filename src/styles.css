@@ -245,8 +245,8 @@ fieldset.sec{border:0;border-top:2px solid var(--ink);padding:10px 0 4px;margin:
 .pf-tema{border:0;border-top:1px solid var(--rule);margin:0;padding:12px 16px 14px}
 .pf-tema legend{float:left;width:100%;padding:0;margin-bottom:8px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
 .pf-seg{clear:both;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:6px;background:var(--panel)}
-.pf-seg label{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:4px;font-size:12.5px;font-weight:500;color:var(--mute);cursor:pointer;transition:background .15s,color .15s}
-.pf-seg input{position:absolute;opacity:0;pointer-events:none}
+.pf-seg label{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border-radius:4px;font-size:12.5px;font-weight:500;color:var(--mute);cursor:pointer;transition:background .15s,color .15s}
+.pf-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .pf-seg svg,.pf-salir svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pf-seg label:has(input:checked){background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .pf-seg label:has(input:focus-visible){outline:2px solid var(--slate);outline-offset:1px}
@@ -366,9 +366,14 @@ body.nav-lat .side{display:flex;flex-direction:column;position:fixed;inset:0 aut
 .side nav a.on{background:rgba(255,255,255,.11);color:#fff;font-weight:600;box-shadow:inset 3px 0 0 #f2804f}
 .side nav a svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .side .cnt{margin-left:auto;min-width:20px;height:20px;box-sizing:border-box;padding:0 6px;border-radius:999px;background:#c2461a;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.side-usr{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 8px 2px;border-top:1px solid rgba(255,255,255,.12)}
+.side-usr{margin-top:auto;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px;border:0;border-top:1px solid rgba(255,255,255,.12);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.side-usr:hover,.side-usr[aria-expanded=true]{background:rgba(255,255,255,.07);border-radius:8px}
+.side-usr:focus-visible{outline:2px solid #f2804f;outline-offset:-2px;border-radius:8px}
+.side-usr>svg{width:16px;height:16px;flex:none;margin-left:auto;fill:none;stroke:var(--side-mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:rotate .15s}
+.side-usr[aria-expanded=true]>svg{rotate:180deg}
+.side-usr[aria-expanded=true] .avatar{box-shadow:0 0 0 2px #f2804f}
 .side-usr .avatar{width:32px;height:32px;flex:none;border-radius:50%;background:#cfe3ec;color:#0b3041;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.side-usr span{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.side-usr .side-usr-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .side-usr b{font-size:13px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .side-usr small{font-size:11.5px;color:var(--side-mute)}
 .menu-btn{width:44px;height:44px;flex:none;padding:0;align-items:center;justify-content:center;border:1px solid var(--rule);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;min-height:0}
@@ -463,3 +468,26 @@ select:focus-visible{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px
  select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px}
  select.sel-ic{background-image:var(--sel-ic),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a979d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-position:12px center,right 12px center;background-size:18px,18px}
 }
+
+/* Entregas unificada: unidades afuera arriba, historial abajo; vuelta desde el circuito guiado */
+#nuevo svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px;margin-right:6px}
+.volver{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 12px;font-size:14px;font-weight:600;color:var(--mute);text-decoration:none}
+.volver:hover{color:var(--ink)}
+.volver svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.afuera{margin-bottom:22px}
+.afuera-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.afuera-h h3,.afuera-hist{margin:0;font:600 18px/1.2 "Source Serif 4",Georgia,serif}
+.afuera-hist{margin-bottom:10px}
+.afuera-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.afuera-l li{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--card-line);border-radius:12px;background:var(--bg);box-shadow:0 1px 2px rgba(16,25,30,.04)}
+.afuera-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.afuera-t b{font-size:15px}
+.afuera-t span{font-size:14px}
+.afuera-t small{font-size:12.5px;color:var(--mute)}
+.afuera-t small .b{margin:0 0 0 2px}
+.afuera-a{display:flex;gap:8px;justify-content:flex-end}
+
+/* con la barra lateral en escritorio, el perfil se abre desde la tarjeta de abajo: el avatar de arriba sobra */
+@media(min-width:901px){body.nav-lat #avBtn{display:none}}
+.pf-menu.desde-side:popover-open{animation-name:pf-in-side}
+@keyframes pf-in-side{from{opacity:0;transform:translateY(6px)}}
