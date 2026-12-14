@@ -6,6 +6,7 @@
  */
 import datos from './datos.json';
 
+const FOTOS = new Map<string, string>();
 export function createClient() {
   const T = JSON.parse(JSON.stringify(datos));
   T.usuarios_flota ||= [
@@ -78,6 +79,10 @@ export function createClient() {
       signOut() {},
     },
     channel() { const c = { on() { return c; }, subscribe(cb) { cb('SUBSCRIBED'); return c; } }; return c; },
-    storage: { from() { return {}; } },
+    // fotos en memoria; los links "temporales" son object URLs
+    storage: { from() { return {
+      async upload(path: string, blob: Blob) { FOTOS.set(path, URL.createObjectURL(blob)); return { error: null }; },
+      async createSignedUrls(paths: string[]) { return { data: paths.map((p) => ({ path: p, signedUrl: FOTOS.get(p) || null, error: FOTOS.has(p) ? null : 'Object not found' })), error: null }; },
+    }; } },
   };
 }

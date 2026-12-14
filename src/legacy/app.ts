@@ -7,7 +7,7 @@
 import { h, render as preactRender } from 'preact';
 import { esc, today, dn, fd, fn, fm, nc, MESES, lastDay } from '../lib/format';
 import { calcularImputacion } from '../lib/imputacion';
-import { makeDB, makeAssets } from '../lib/db';
+import { makeDB, makeAssets, rutaFoto } from '../lib/db';
 import { sb } from '../lib/supabase';
 import { ACCION, cargarRegistro, hDetalle, hFecha, hUsr } from '../lib/historial';
 import { Historial } from '../components/Historial';
@@ -40,7 +40,9 @@ const S={desvios:[],viajes:[],vehiculos:[],personas:[],entregas:[],service:[],in
 let SB=null,USER=null,AUTHMODE='',SBERR='';
 /* descargas: archivo directo desde el navegador */
 const DL={async save({filename,data}){const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
-const photoSrc=x=>/^https?:/.test(x||'')?x:'/_blob/'+encodeURIComponent(x||'');
+const photoSrc=x=>/^https?:/.test(x||'')?x:'/_blob/'+encodeURIComponent(x||''),
+/* atributo src/href de una foto: las del bucket privado se completan después con un link temporal (ver firmarFotos) */
+fotoAttr=(a,x)=>ASSETS&&rutaFoto(x||'')?`data-foto-${a}="${esc(x)}"`:`${a}="${esc(photoSrc(x))}"`;
 const $=s=>document.querySelector(s);
 const B=(lvl,t)=>`<span class="b ${lvl}">${esc(t)}</span>`;
 const veh=id=>S.vehiculos.find(v=>v.id===id),per=id=>S.personas.find(p=>p.id===id);
@@ -358,7 +360,7 @@ function viewFri(e){const v=veh(e.vehiculo),a=e.fri91d,b=e.fri19d;$('#dtitle').t
  const col=(d,ref)=>d?CHK.map(([sec,,its])=>`<fieldset class="sec"><legend>${sec}</legend>${its.map((n,i)=>{const k=ikey(sec,i),x=d.items?.[k]||'—',r=ref?.items?.[k];const w=r&&RANK[x]>RANK[r];return`<div class="ck${w?' worse':''}"><span>${esc(n)}</span><b>${esc(x)}</b>${w?`<span class="ref">Al entregar: ${esc(r)}</span>`:''}</div>`}).join('')}</fieldset>`).join(''):'<p class="empty">No se completó en la app.</p>';
  const hd=(d,t)=>d?`<p><b>${t}</b> · ${fd(d.fecha)} · Km ${fn(d.km)} · Combustible ${esc(d.comb||'—')}${d.autorizante?' · Autorizante '+esc(d.autorizante):''}${d.destino?' · Destino '+esc(d.destino):''}${d.ploter?' · Ploteo '+esc(d.ploter):''}${d.carteleria?' · Cartelería '+esc(d.carteleria):''}</p>${d.obs?'<p><b>Observaciones:</b> '+esc(d.obs)+'</p>':''}${d.recom?'<p><b>Recomendaciones:</b> '+esc(d.recom)+'</p>':''}${d.dif?'<p style="color:var(--bad)"><b>Diferencias:</b> '+esc(d.dif)+'</p>':''}`:'';
  const sg=d=>d&&(d.firmaResp||d.firmaUser)?`<div class="two">${[d.firmaResp,d.firmaUser].map((f,i)=>`<div><small class="status">${i?'Usuario del vehículo':'Responsable vehicular / logística'}</small>${f&&f.startsWith('data:image/png')?`<img src="${f}" alt="Firma" style="width:100%;max-height:130px;object-fit:contain;background:#fff;border:1px solid var(--rule)">`:''}</div>`).join('')}</div>`:'';
- const ph=e.fotosIds?`<h3 style="margin-top:16px">Fotos de la devolución</h3><div class="photos">${PHOTOS.map(([k,l])=>`<div class="ph">${l}${e.fotosIds[k]?`<a href="${esc(photoSrc(e.fotosIds[k]))}" target="_blank" rel="noopener"><img src="${esc(photoSrc(e.fotosIds[k]))}" alt="${l}"></a>`:'<p class="status">Sin foto</p>'}</div>`).join('')}</div>`:'';
+ const ph=e.fotosIds?`<h3 style="margin-top:16px">Fotos de la devolución</h3><div class="photos">${PHOTOS.map(([k,l])=>`<div class="ph">${l}${e.fotosIds[k]?`<a ${fotoAttr('href',e.fotosIds[k])} target="_blank" rel="noopener"><img ${fotoAttr('src',e.fotosIds[k])} alt="${l}"></a>`:'<p class="status">Sin foto</p>'}</div>`).join('')}</div>`:'';
  $('#dbody').innerHTML=`<div class="two" style="position:sticky;top:69px;z-index:1;background:var(--bg);padding:8px 0;border-bottom:2px solid var(--ink);margin-bottom:6px"><b>${B('info','ENTREGA')} ${fd(e.fecha)}</b><b>${B(e.fechaDev?'ok':'warn','DEVOLUCIÓN')} ${e.fechaDev?fd(e.fechaDev):'pendiente'}</b></div><div class="two"><section><h3>FRI-91 · Entrega</h3>${hd(a,'Entrega')}${sg(a)}${col(a)}</section><section><h3>FRI-91 · Devolución</h3>${(()=>{const x=S.desvios.find(z=>z.entrega===e.id);return x?`<p>${B(x.estado==='Cerrado'?'ok':'warn','Desvío '+(x.estado||'').toLowerCase())} ${esc(x.responsable||'')}</p>`:''})()}${b?hd(b,'Devolución')+sg(b)+col(b,a):'<p class="empty">'+(e.fechaDev?'No se completó en la app.':'Todavía no se devolvió.')+'</p>'}</section></div>${ph}`;
  $('#dfoot').innerHTML='<button type="button" id="dCan">Cerrar</button>';$('#dCan').onclick=()=>dlg.close();dlg.showModal()}
 async function shrink(file){try{const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.82))}catch(e){return file}}
@@ -369,7 +371,7 @@ function openDev(e){const v=veh(e.vehiculo),ref=e.fri91d,ini=e.fri19d||{};const 
  <label class="f">Nivel de combustible<select id="dC"><option value=""></option>${COMB.map(c=>`<option ${ini.comb===c?'selected':''}>${c}</option>`).join('')}</select>${ref?.comb?`<span class="hint">Al entregar: ${esc(ref.comb)}</span>`:''}</label></div>
  ${chkHTML(ini.items||ref?.items,ref?.items,'r_')}
  <h3 style="margin-top:18px">5 fotos</h3><p class="status" style="margin-top:2px">Frontal, trasera, ambos laterales y tablero con el vehículo en marcha.</p>
- ${ASSETS?`<div class="photos">${PHOTOS.map(([k,l])=>`<label class="ph" style="cursor:pointer">${l}<input type="file" accept="image/*" capture="environment" data-ph="${k}" style="display:block;margin-top:6px;font-size:13px;min-height:0;padding:4px"><img id="im_${k}" alt="" ${ids[k]?`src="${esc(photoSrc(ids[k]))}"`:'hidden'}></label>`).join('')}</div>`:'<p class="note">En esta vista no se pueden subir fotos. Marcá abajo si se tomaron las 5.</p><label class="f chk"><input type="checkbox" id="dFo" '+(e.fotos?'checked':'')+'> Se tomaron las 5 fotos</label>'}
+ ${ASSETS?`<div class="photos">${PHOTOS.map(([k,l])=>`<label class="ph" style="cursor:pointer">${l}<input type="file" accept="image/*" capture="environment" data-ph="${k}" style="display:block;margin-top:6px;font-size:13px;min-height:0;padding:4px"><img id="im_${k}" alt="" ${ids[k]?fotoAttr('src',ids[k]):'hidden'}></label>`).join('')}</div>`:'<p class="note">En esta vista no se pueden subir fotos. Marcá abajo si se tomaron las 5.</p><label class="f chk"><input type="checkbox" id="dFo" '+(e.fotos?'checked':'')+'> Se tomaron las 5 fotos</label>'}
  <p class="note" style="margin-top:12px">Si algo empeoró respecto de la entrega o quedó en Mal o Falta, al guardar se abre un <b>desvío</b> para hacerle seguimiento en la solapa Desvíos.</p>
  <label class="f chk wide" style="margin-top:10px"><input type="checkbox" id="dMa" ${e.mail?'checked':''}> Mail enviado al responsable de obra y de vehículos</label>
  <label class="f wide">Observaciones / daños<textarea id="dOb">${esc(ini.obs||'')}</textarea></label>
@@ -411,6 +413,12 @@ async function excelLista(c,b){const sm=b.querySelector('small'),txt=sm.textCont
 async function csv(c){const fs=F[c];const val=(f,x)=>{const v=x[f.k];if(f.t==='veh')return vName(veh(v));if(f.t==='per')return pName(v);if(f.t==='cam')return vName(veh(v));if(f.t==='cc')return ccName(v);if(f.t==='tags')return(v||[]).join(' ');if(f.t==='bool')return v?'Sí':'No';return v??''};
  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';const txt='﻿'+[fs.map(f=>q(f.l)).join(';'),...S[c].map(x=>fs.map(f=>q(val(f,x))).join(';'))].join('\r\n');
  try{await DL.save({filename:'flota-'+c+'-'+today()+'.csv',data:new Blob([txt],{type:'text/csv'})})}catch(e){toast('Descarga cancelada')}}
+
+/* fotos privadas: cada vez que aparece en pantalla una foto marcada con data-foto-src/href, se le pide un link temporal */
+async function firmarFotos(){const els=[...document.querySelectorAll('[data-foto-src],[data-foto-href]')];if(!els.length||!ASSETS)return;
+ const ids=[...new Set(els.map(el=>el.dataset.fotoSrc||el.dataset.fotoHref))];const u=await ASSETS.urls(ids);
+ els.forEach(el=>{for(const a of['src','href']){const id=el.dataset['foto'+a[0].toUpperCase()+a.slice(1)];if(id&&u[id]){el.setAttribute(a,u[id]);el.removeAttribute('data-foto-'+a)}}})}
+new MutationObserver(()=>{clearTimeout(firmarFotos.t);firmarFotos.t=setTimeout(firmarFotos,30)}).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- Supabase: el adaptador (collection/doc/onSnapshot) está en src/lib/db.ts ---------- */
 

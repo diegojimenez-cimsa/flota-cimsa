@@ -173,13 +173,48 @@ export function makeDB(sb: SupabaseClient, onStatus: (t: string) => void = () =>
   };
 }
 
-/** Subida de fotos al bucket público flota-fotos; devuelve la URL pública como id. */
-export const makeAssets = (sb: SupabaseClient) => ({
-  async upload(blob: Blob) {
-    const path = `devoluciones/${today().slice(0, 7)}/${uid()}.jpg`;
-    const b = sb.storage.from('flota-fotos');
-    const { error } = await b.upload(path, blob, { contentType: blob.type || 'image/jpeg' });
-    if (error) throw error;
-    return { id: b.getPublicUrl(path).data.publicUrl };
-  },
-});
+/** ruta dentro del bucket flota-fotos; acepta también los links públicos que se guardaban antes */
+export const rutaFoto = (id: string): string | null => {
+  const m = /\/storage\/v1\/object\/(?:public|sign)\/flota-fotos\/([^?#]+)/.exec(id);
+  if (m) return decodeURIComponent(m[1]);
+  return /^devoluciones\//.test(id) ? id : null;
+};
+
+/** cuánto dura cada link temporal a una foto */
+const VIGENCIA_S = 3600;
+
+/**
+ * Fotos de las devoluciones en el bucket privado flota-fotos.
+ * Se guarda la ruta del archivo; para mostrarlas se piden links temporales (solo con sesión y usuario habilitado).
+ */
+export const makeAssets = (sb: SupabaseClient) => {
+  const cache = new Map<string, { url: string; vence: number }>();
+  return {
+    async upload(blob: Blob) {
+      const path = `devoluciones/${today().slice(0, 7)}/${uid()}.jpg`;
+      const { error } = await sb.storage.from('flota-fotos').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+      if (error) throw error;
+      return { id: path };
+    },
+    /** links temporales para varias fotos (id → url); las que no se pueden firmar no vienen */
+    async urls(ids: string[]): Promise<Record<string, string>> {
+      const out: Record<string, string> = {};
+      const ahora = Date.now();
+      const faltan = new Map<string, string[]>();
+      for (const id of ids) {
+        const c = cache.get(id);
+        if (c && c.vence > ahora) { out[id] = c.url; continue; }
+        const r = rutaFoto(id);
+        if (r) faltan.set(r, [...(faltan.get(r) || []), id]);
+      }
+      if (faltan.size) {
+        const { data, error } = await sb.storage.from('flota-fotos').createSignedUrls([...faltan.keys()], VIGENCIA_S);
+        if (!error) for (const d of data || []) {
+          if (!d.signedUrl || !d.path) continue;
+          for (const id of faltan.get(d.path) || []) { out[id] = d.signedUrl; cache.set(id, { url: d.signedUrl, vence: ahora + (VIGENCIA_S - 300) * 1000 }); }
+        }
+      }
+      return out;
+    },
+  };
+};
