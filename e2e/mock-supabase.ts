@@ -1,0 +1,83 @@
+// @ts-nocheck
+/*
+ * Supabase simulado para probar la app en el navegador sin tocar la base real.
+ * Se usa con `npm run build -- --mode e2e` (vite.config.ts reemplaza @supabase/supabase-js por este archivo).
+ * Datos de prueba: e2e/datos.json (noviembre 2026 + algunos movimientos de historial).
+ */
+import datos from './datos.json';
+
+export function createClient() {
+  const T = JSON.parse(JSON.stringify(datos));
+  T.usuarios_flota ||= [
+    { email: 'diego.jimenez@cimsaservicios.com', nombre: 'Diego Jimenez', rol: 'admin' },
+    { email: 'logistica@cimsaservicios.com', nombre: null, rol: 'editor' },
+    { email: 'gerencia@cimsaservicios.com', nombre: 'Gerencia', rol: 'consulta' },
+  ];
+  (window as any).DATOS = T;
+  (window as any).LOG = [];
+  const LOG = (window as any).LOG;
+  let nid = 100;
+  const qb = (t: string) => {
+    const f = [];
+    let one = false, op = 'select', payload = null, ret = false;
+    const run = () => {
+      const rows = T[t] || [];
+      const m = rows.filter((r) => f.every((fn) => fn(r)));
+      if (op === 'insert') {
+        const arr = (Array.isArray(payload) ? payload : [payload]).map((x) => ({ id: x.id ?? nid++, ...x }));
+        (T[t] ||= []).push(...arr); LOG.push([t, 'insert', arr]); return ret ? arr : null;
+      }
+      if (op === 'update') { m.forEach((r) => Object.assign(r, payload)); LOG.push([t, 'update', payload]); return null; }
+      if (op === 'delete') { T[t] = rows.filter((r) => !m.includes(r)); LOG.push([t, 'delete']); return null; }
+      if (op === 'upsert') {
+        const i = T.flota_docs.findIndex((x) => x.coleccion === payload.coleccion && x.id === payload.id);
+        if (i >= 0) T.flota_docs[i] = payload; else T.flota_docs.push(payload);
+        LOG.push([t, 'upsert', payload]); return null;
+      }
+      const out = m.map((x) => JSON.parse(JSON.stringify(x)));
+      return one ? out[0] || null : out;
+    };
+    const o = {
+      select() { if (op !== 'select') ret = true; return o; },
+      eq(k, v) { f.push((r) => r[k] == v); return o; },
+      gte(k, v) { f.push((r) => (k === 'fecha' ? new Date(r[k]) >= new Date(v) : r[k] >= v)); return o; },
+      lt(k, v) { f.push((r) => r[k] < v); return o; },
+      order() { return o; }, range() { return o; }, limit() { return o; },
+      maybeSingle() { one = true; return o; },
+      insert(p) { op = 'insert'; payload = p; return o; },
+      update(p) { op = 'update'; payload = p; return o; },
+      delete() { op = 'delete'; return o; },
+      upsert(p) { op = 'upsert'; payload = p; return o; },
+      then(res, rej) {
+        const ir = () => { try { res({ data: run(), error: null }); } catch (e) { rej?.(e); } };
+        // window.__mockDelay = ms simula una base lenta (para ver los indicadores de carga)
+        const ms = (globalThis as { __mockDelay?: number }).__mockDelay;
+        if (ms) setTimeout(ir, ms); else ir();
+      },
+    };
+    return o;
+  };
+  return {
+    from: qb,
+    async rpc(n, a) {
+      if (n === 'es_usuario_flota') return { data: true, error: null };
+      if (n === 'rol_flota') return { data: localStorage.getItem('e2e-rol') || 'admin', error: null };
+      if (n === 'flota_merge') {
+        const r = T.flota_docs.find((x) => x.coleccion === a.p_coleccion && x.id === a.p_id);
+        if (!r) return { data: null, error: null };
+        r.data = { ...r.data, ...a.p_patch }; LOG.push(['flota_docs', 'merge', a]);
+        return { data: JSON.parse(JSON.stringify(r.data)), error: null };
+      }
+      return { data: null, error: null };
+    },
+    auth: {
+      // localStorage 'e2e-sin-sesion' = '1' muestra la pantalla de ingreso; 'rec' la de nueva contraseña
+      onAuthStateChange(cb) { const m = localStorage.getItem('e2e-sin-sesion'); setTimeout(() => m === 'rec' ? cb('PASSWORD_RECOVERY', { user: { email: 'diego.jimenez@cimsaservicios.com' } }) : cb('INITIAL_SESSION', m ? null : { user: { email: 'diego.jimenez@cimsaservicios.com' } }), 0); },
+      async signInWithPassword() { return { error: { message: 'Invalid login credentials' } }; },
+      async resetPasswordForEmail() { return { error: null }; },
+      signOut() {},
+    },
+    channel() { const c = { on() { return c; }, subscribe(cb) { cb('SUBSCRIBED'); return c; } }; return c; },
+    storage: { from() { return {}; } },
+  };
+}

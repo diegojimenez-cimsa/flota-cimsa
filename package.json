@@ -1,0 +1,27 @@
+{
+  "name": "flota-cimsa",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Gestión de flota CIMSA: entregas, FRI-91, imputaciones, service, infracciones",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:single": "tsc --noEmit && vite build --mode single",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "vite build --mode e2e && python3 e2e/prueba.py"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}
