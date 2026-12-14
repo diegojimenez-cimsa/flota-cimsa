@@ -1,0 +1,218 @@
+/**
+ * Solapa "Ajustes" en Preact: coberturas, parámetros de imputación, centros de costo
+ * y (solo para administradores) usuarios y permisos. Usa las mismas clases CSS de antes.
+ * Lo que se escribe en el formulario no se pierde si llegan cambios de la base mientras tanto.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { useEffect, useState } from 'preact/hooks';
+import { fd, today } from '../lib/format';
+import { nombreDeEmail } from '../lib/perfil';
+import { ROLES, cecosTexto, errUsr, numOr, parsearCecos, type Cecos, type Rol } from '../lib/ajustes';
+import { Badge } from './Historial';
+
+export interface Config { artVto?: string; artDet?: string; svoVto?: string; svoDet?: string; factor?: number; factorAnual?: number; diasBase?: number }
+export interface Dolar { venta?: number | string; compra?: number | null; fecha?: string; hora?: string }
+
+interface Props {
+  cfg: Config;
+  dol: Dolar;
+  cecos: Cecos;
+  rol: string;
+  /** email de quien está usando la app */
+  email: string;
+  sb: SupabaseClient;
+  /** guarda un documento de config (config/general, config/cecos, config/dolar) */
+  guardar: (path: string, data: Record<string, unknown>) => Promise<void>;
+  toast: (m: string) => void;
+}
+
+const inicial = (cfg: Config, dol: Dolar, cecos: Cecos) => ({
+  artVto: cfg.artVto || '', artDet: cfg.artDet || '', svoVto: cfg.svoVto || '', svoDet: cfg.svoDet || '',
+  factor: String(cfg.factor ?? 0.67), factorAnual: String(cfg.factorAnual ?? 0.67), diasBase: String(cfg.diasBase ?? 22),
+  dolar: String(dol.venta ?? ''), cecos: cecosTexto(cecos),
+});
+type Form = ReturnType<typeof inicial>;
+
+export function Ajustes({ cfg, dol, cecos, rol, email, sb, guardar, toast }: Props) {
+  const admin = rol === 'admin';
+  const [f, setF] = useState<Form>(() => inicial(cfg, dol, cecos));
+  const [guardando, setGuardando] = useState(false);
+  // mientras no se toque nada, el formulario sigue a la base (la config puede llegar después de abrir la solapa)
+  const [sucio, setSucio] = useState(false);
+  useEffect(() => { if (!sucio) setF(inicial(cfg, dol, cecos)); }, [cfg, dol, cecos, sucio]);
+  const campo = (k: keyof Form) => ({
+    value: f[k],
+    onInput: (e: Event) => { const v = (e.currentTarget as HTMLInputElement).value; setSucio(true); setF((x) => ({ ...x, [k]: v })); },
+  });
+
+  async function onGuardar() {
+    setGuardando(true);
+    try {
+      await guardar('config/general', {
+        artVto: f.artVto, artDet: f.artDet.trim(), svoVto: f.svoVto, svoDet: f.svoDet.trim(),
+        factor: numOr(f.factor, 0.67), factorAnual: numOr(f.factorAnual, 0.67), diasBase: numOr(f.diasBase, 22),
+      });
+      const list = parsearCecos(f.cecos);
+      if (JSON.stringify(list) !== JSON.stringify(cecos)) await guardar('config/cecos', { list: list.map((k) => ({ cc: k[0], nombre: k[1] })) });
+      const dv = +f.dolar;
+      if (dv > 0 && dv !== +(dol.venta ?? 0)) await guardar('config/dolar', { venta: dv, compra: dol.compra ?? null, fecha: today(), hora: '', fuente: 'Cargada a mano' });
+      toast('Guardado');
+    } catch {
+      toast('No se pudo guardar');
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <>
+      <div class="ajustes">
+        <h2>Coberturas de la empresa</h2>
+        <p class="status">Se usan para controlar si una persona está en condiciones de manejar.</p>
+        <div class="aj-cob">
+          <div class="aj-fila">
+            <h3>ART</h3>
+            <label class="f">Vigente hasta<input type="date" id="aV" {...campo('artVto')} /></label>
+            <label class="f">Aseguradora y n.º de contrato<input id="aD" {...campo('artDet')} /></label>
+          </div>
+          <div class="aj-fila">
+            <h3>Seguro de Vida Obligatorio</h3>
+            <label class="f">Vigente hasta<input type="date" id="sV" {...campo('svoVto')} /></label>
+            <label class="f">Aseguradora y n.º de póliza<input id="sD" {...campo('svoDet')} /></label>
+          </div>
+        </div>
+
+        <h2 class="aj-t">Imputación de vehículos</h2>
+        <div class="aj-grid">
+          <label class="f">Alquiler interno<input type="number" step="0.01" id="aF" {...campo('factor')} />
+            <span class="hint">Proporción del valor de mercado (0,67 = 67 %)</span></label>
+          <label class="f">Alquiler para obras de más de 1 año<input type="number" step="0.01" id="aFA" {...campo('factorAnual')} />
+            <span class="hint">Proporción del valor de mercado (0,67 = 67 %)</span></label>
+          <label class="f">Días para el valor diario<input type="number" id="aB" {...campo('diasBase')} />
+            <span class="hint">El valor mensual se divide por esta cantidad de días</span></label>
+          <label class="f">Dólar Banco Nación (billete, venta)<input type="number" id="aDv" {...campo('dolar')} />
+            <span class="hint">
+              {dol.fecha ? `Actualizado el ${fd(dol.fecha)}${dol.hora ? ' ' + dol.hora : ''} · ` : ''}consultalo en{' '}
+              <a href="https://www.bna.com.ar/Personas" target="_blank" rel="noopener">bna.com.ar</a> (Billetes, venta)
+            </span></label>
+        </div>
+        <label class="f aj-cc">Centros de costo<span class="hint">Uno por línea, con el formato "CC - Nombre"</span>
+          <textarea id="aC" style={{ minHeight: '220px' }} {...campo('cecos')} /></label>
+        <p class="aj-guardar">
+          <button id="aG" disabled={!admin || guardando} onClick={onGuardar}>{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+          {!admin && <span class="status">Solo un administrador puede cambiar los ajustes.</span>}
+        </p>
+        {admin && (
+          <>
+            <h2 class="aj-t" id="usuarios">Usuarios y permisos</h2>
+            <Usuarios sb={sb} email={email} toast={toast} />
+          </>
+        )}
+      </div>
+
+      <h2 style={{ marginTop: '36px' }}>Cómo se controla la habilitación</h2>
+      <ul class="list">
+        <li><Badge nivel="bad" texto="Bloquea" /><span>Licencia vencida o sin cargar, clase de licencia que no habilita la unidad, ART o póliza de Seguro de Vida Obligatorio vencidas, suspensión vigente.</span></li>
+        <li><Badge nivel="bad" texto="Bloquea" /><span>Unidad que no está activa, con VTV, seguro o matafuego vencidos, o con una entrega abierta sin devolución.</span></li>
+        <li><Badge nivel="warn" texto="Avisa" /><span>Licencia que vence en 30 días o menos, 2 o más infracciones en 12 meses, service vencido o próximo.</span></li>
+        <li><Badge nivel="info" texto="Excepción" /><span>Si Gerencia autoriza, la entrega se puede registrar igual dejando el motivo; queda marcada "Con excepción".</span></li>
+      </ul>
+    </>
+  );
+}
+
+interface Usuario { email: string; nombre: string | null; rol: Rol }
+
+const OpcionesRol = () => <>{(Object.keys(ROLES) as Rol[]).map((k) => <option value={k}>{ROLES[k][0]}</option>)}</>;
+
+/** usuarios habilitados (tabla usuarios_flota); las reglas las aplica la base, acá solo se muestran */
+function Usuarios({ sb, email, toast }: { sb: SupabaseClient; email: string; toast: (m: string) => void }) {
+  const me = email.toLowerCase();
+  const [lista, setLista] = useState<Usuario[] | null | 'error'>(null);
+  const [ocupado, setOcupado] = useState('');
+  const [nuevo, setNuevo] = useState({ email: '', nombre: '', rol: 'editor' as Rol });
+
+  async function cargar() {
+    const { data, error } = await sb.from('usuarios_flota').select('email,nombre,rol').order('email');
+    setLista(error ? 'error' : ((data || []) as Usuario[]));
+    setOcupado('');
+  }
+  useEffect(() => { cargar(); }, []);
+
+  async function cambiarRol(u: Usuario, rol: Rol, sel: HTMLSelectElement) {
+    const yo = u.email.toLowerCase() === me;
+    if (yo && rol !== 'admin' && !confirm('Vas a dejar de ser administrador y no vas a poder volver atrás vos mismo. ¿Seguir?')) {
+      sel.value = u.rol;
+      return;
+    }
+    setOcupado(u.email);
+    const { error } = await sb.from('usuarios_flota').update({ rol }).eq('email', u.email);
+    if (error) { toast(errUsr(error)); sel.value = u.rol; cargar(); return; }
+    toast('Rol actualizado');
+    if (yo) location.reload();
+    else cargar();
+  }
+
+  async function quitar(u: Usuario) {
+    if (!confirm('¿Quitarle el acceso a ' + u.email + '?')) return;
+    setOcupado(u.email);
+    const { error } = await sb.from('usuarios_flota').delete().eq('email', u.email);
+    toast(error ? errUsr(error) : 'Acceso quitado');
+    cargar();
+  }
+
+  async function agregar(ev: Event) {
+    ev.preventDefault();
+    const em = nuevo.email.trim().toLowerCase();
+    if (!em) return;
+    setOcupado('+');
+    const { error } = await sb.from('usuarios_flota').insert({ email: em, nombre: nuevo.nombre.trim() || null, rol: nuevo.rol });
+    if (error) { toast(errUsr(error)); setOcupado(''); return; }
+    toast('Usuario agregado');
+    setNuevo({ email: '', nombre: '', rol: 'editor' });
+    cargar();
+  }
+
+  if (lista === null) return <div class="usr" id="usr"><p class="status">Cargando usuarios…</p></div>;
+  if (lista === 'error') return <div class="usr" id="usr"><p class="status">No se pudieron cargar los usuarios.</p></div>;
+  return (
+    <div class="usr" id="usr">
+      <ul class="usr-roles">
+        {(Object.keys(ROLES) as Rol[]).map((k) => <li><b>{ROLES[k][0]}</b><span>{ROLES[k][1]}</span></li>)}
+      </ul>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th style={{ width: '55%' }}>Usuario</th><th>Rol</th><th></th></tr></thead>
+          <tbody>
+            {lista.map((u) => {
+              const yo = u.email.toLowerCase() === me;
+              return (
+                <tr key={u.email}>
+                  <td data-l="Usuario"><b>{u.nombre || nombreDeEmail(u.email) || u.email}</b><br /><small class="status">{u.email}</small></td>
+                  <td data-l="Rol">
+                    <select data-rol={u.email} aria-label={'Rol de ' + u.email} value={u.rol} disabled={ocupado === u.email}
+                      onChange={(e) => cambiarRol(u, e.currentTarget.value as Rol, e.currentTarget)}>
+                      <OpcionesRol />
+                    </select>
+                  </td>
+                  <td class="n">
+                    {yo ? <small class="status">Sos vos</small>
+                      : <button type="button" class="sec sm" data-quitar={u.email} disabled={ocupado === u.email} onClick={() => quitar(u)}>Quitar acceso</button>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <form class="usr-add" id="usrAdd" onSubmit={agregar}>
+        <label class="f">Email<input type="email" id="uE" required placeholder="nombre@cimsaservicios.com" autocomplete="off"
+          value={nuevo.email} onInput={(e) => { const v = e.currentTarget.value; setNuevo((x) => ({ ...x, email: v })); }} /></label>
+        <label class="f">Nombre<input id="uN" placeholder="Opcional" value={nuevo.nombre} onInput={(e) => { const v = e.currentTarget.value; setNuevo((x) => ({ ...x, nombre: v })); }} /></label>
+        <label class="f">Rol<select id="uR" value={nuevo.rol} onChange={(e) => { const v = e.currentTarget.value as Rol; setNuevo((x) => ({ ...x, rol: v })); }}><OpcionesRol /></select></label>
+        <button id="uGo" disabled={ocupado === '+'}>Agregar usuario</button>
+      </form>
+      <p class="status">Para entrar, la persona además necesita una cuenta con ese email en Supabase (Authentication → Users → Invite user); con la invitación elige su contraseña.</p>
+    </div>
+  );
+}

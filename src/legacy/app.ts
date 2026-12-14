@@ -11,6 +11,8 @@ import { makeDB, makeAssets } from '../lib/db';
 import { sb } from '../lib/supabase';
 import { ACCION, cargarRegistro, hDetalle, hFecha, hUsr } from '../lib/historial';
 import { Historial } from '../components/Historial';
+import { Ajustes } from '../components/Ajustes';
+import { ROLES } from '../lib/ajustes';
 import { paginadorHTML, paginar } from '../lib/paginado';
 import { loaderHTML } from '../lib/loader';
 import { aplicarTema, iniciales, leerTema, nombreDeEmail } from '../lib/perfil';
@@ -81,7 +83,7 @@ function plazo(s){if(!s.fechaDen)return dn(today())-dn(s.fecha)>2?['bad','Vencid
 function nav(){const cur=view();$('#nav').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('')}
 function refresh(){if(dlg.open)return;if(view()==='entregar'&&$('#eV')&&entUpd){entUpd();return}render()}
 const view=()=>{const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:'inicio'};
-function render(){entUpd=null;nav();if(view()!=='historial'||SBERR||AUTHMODE||!DB)soltarPreact();const v=view();const m=$('#main');
+function render(){entUpd=null;nav();soltarPreact(SBERR||AUTHMODE||!DB?'':view());const v=view();const m=$('#main');
  if(SBERR){m.innerHTML=`<p class="empty">${esc(SBERR)}</p>`;return}
  document.body.classList.toggle('sin-sesion',!!AUTHMODE);
  if(AUTHMODE){vLogin(m);return}
@@ -256,60 +258,21 @@ async function excel(R,mes){const b=$('#iX'),sm=b.querySelector('small'),txt=sm.
  catch(e){toast(e&&e.code?'Descarga cancelada':'No se pudo generar el Excel')}
  finally{b.disabled=false;sm.textContent=txt;b.closest('details')?.removeAttribute('open')}}
 
-function vAjustes(m){m.innerHTML=`<div class="ajustes"><h2>Coberturas de la empresa</h2><p class="status">Se usan para controlar si una persona está en condiciones de manejar.</p>
- <div class="aj-cob">
- <div class="aj-fila"><h3>ART</h3><label class="f">Vigente hasta<input type="date" id="aV" value="${esc(CFG.artVto||'')}"></label><label class="f">Aseguradora y n.º de contrato<input id="aD" value="${esc(CFG.artDet||'')}"></label></div>
- <div class="aj-fila"><h3>Seguro de Vida Obligatorio</h3><label class="f">Vigente hasta<input type="date" id="sV" value="${esc(CFG.svoVto||'')}"></label><label class="f">Aseguradora y n.º de póliza<input id="sD" value="${esc(CFG.svoDet||'')}"></label></div></div>
- <h2 class="aj-t">Imputación de vehículos</h2><div class="aj-grid">
- <label class="f">Alquiler interno<input type="number" step="0.01" id="aF" value="${esc(CFG.factor??0.67)}"><span class="hint">Proporción del valor de mercado (0,67 = 67 %)</span></label>
- <label class="f">Alquiler para obras de más de 1 año<input type="number" step="0.01" id="aFA" value="${esc(CFG.factorAnual??0.67)}"><span class="hint">Proporción del valor de mercado (0,67 = 67 %)</span></label>
- <label class="f">Días para el valor diario<input type="number" id="aB" value="${esc(CFG.diasBase??22)}"><span class="hint">El valor mensual se divide por esta cantidad de días</span></label>
- <label class="f">Dólar Banco Nación (billete, venta)<input type="number" id="aDv" value="${esc(DOL.venta??'')}"><span class="hint">${DOL.fecha?'Actualizado el '+fd(DOL.fecha)+(DOL.hora?' '+esc(DOL.hora):'')+' · ':''}consultalo en <a href="https://www.bna.com.ar/Personas" target="_blank" rel="noopener">bna.com.ar</a> (Billetes, venta)</span></label></div>
- <label class="f aj-cc">Centros de costo<span class="hint">Uno por línea, con el formato "CC - Nombre"</span><textarea id="aC" style="min-height:220px">${esc(CECOS.map(k=>k[0]+' - '+k[1]).join('\n'))}</textarea></label>
- <p class="aj-guardar"><button id="aG" ${ROL==='admin'?'':'disabled'}>Guardar cambios</button>${ROL==='admin'?'':'<span class="status">Solo un administrador puede cambiar los ajustes.</span>'}</p>${ROL==='admin'?'<h2 class="aj-t" id="usuarios">Usuarios y permisos</h2><div class="usr" id="usr"><p class="status">Cargando usuarios…</p></div>':''}</div>
- <h2 style="margin-top:36px">Cómo se controla la habilitación</h2><ul class="list">
- <li>${B('bad','Bloquea')}<span>Licencia vencida o sin cargar, clase de licencia que no habilita la unidad, ART o póliza de Seguro de Vida Obligatorio vencidas, suspensión vigente.</span></li>
- <li>${B('bad','Bloquea')}<span>Unidad que no está activa, con VTV, seguro o matafuego vencidos, o con una entrega abierta sin devolución.</span></li>
- <li>${B('warn','Avisa')}<span>Licencia que vence en 30 días o menos, 2 o más infracciones en 12 meses, service vencido o próximo.</span></li>
- <li>${B('info','Excepción')}<span>Si Gerencia autoriza, la entrega se puede registrar igual dejando el motivo; queda marcada "Con excepción".</span></li></ul>`;
- $('#aG').onclick=async()=>{try{await DB.doc('config/general').set({artVto:$('#aV').value,artDet:$('#aD').value.trim(),svoVto:$('#sV').value,svoDet:$('#sD').value.trim(),factor:+$('#aF').value||0.67,factorAnual:+$('#aFA').value||0.67,diasBase:+$('#aB').value||22});
-  const list=$('#aC').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const k=l.match(/^(\S+?)\s*-\s*(.+)$/);return k?[k[1],k[2].trim()]:[l,'']});
-  if(JSON.stringify(list)!==JSON.stringify(CECOS))await DB.doc('config/cecos').set({list:list.map(k=>({cc:k[0],nombre:k[1]}))});
-  const dv=+$('#aDv').value;if(dv>0&&dv!==+DOL.venta)await DB.doc('config/dolar').set({venta:dv,compra:DOL.compra??null,fecha:today(),hora:'',fuente:'Cargada a mano'});
-  toast('Guardado')}catch(e){toast('No se pudo guardar')}};
- cargarUsuarios()}
+/* La solapa Ajustes está en Preact (src/components/Ajustes.tsx). */
+function vAjustes(m){let root=m.querySelector(':scope > [data-preact="ajustes"]');if(!root){m.innerHTML='<div data-preact="ajustes"></div>';root=m.firstChild}
+ preactRender(h(Ajustes,{cfg:CFG,dol:DOL,cecos:CECOS,rol:ROL,email:USER?.email||'',sb:SB,guardar:(p,d)=>DB.doc(p).set(d),toast}),root)}
 
 /* ---------- usuarios y roles (tabla usuarios_flota; las reglas las aplica la base, acá solo se muestran) ---------- */
-const ROLES={admin:['Administrador','Todo: carga, edita, borra, cambia Ajustes y administra usuarios'],editor:['Editor','Carga y edita; no borra ni cambia Ajustes'],consulta:['Consulta','Solo ve y descarga']};
 const showRol=()=>{const e=$('#whoRol');if(e)e.textContent=ROLES[ROL]?ROLES[ROL][0]:''};
-const optRol=sel=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v[0]}</option>`).join('');
-const errUsr=e=>/administrador/i.test(e?.message||'')?'Tiene que quedar al menos un administrador':e?.code==='23505'?'Ese email ya está habilitado':'No se pudo guardar: '+(e?.message||'error');
-async function cargarUsuarios(){const box=$('#usr');if(!box)return;
- const{data,error}=await SB.from('usuarios_flota').select('email,nombre,rol').order('email');
- if(!$('#usr'))return;if(error){box.innerHTML='<p class="status">No se pudieron cargar los usuarios.</p>';return}
- const me=(USER?.email||'').toLowerCase();
- box.innerHTML=`<ul class="usr-roles">${Object.values(ROLES).map(v=>`<li><b>${v[0]}</b><span>${v[1]}</span></li>`).join('')}</ul>
- <div class="scroll"><table class="stack"><thead><tr><th style="width:55%">Usuario</th><th>Rol</th><th></th></tr></thead><tbody>${(data||[]).map(u=>{const yo=u.email.toLowerCase()===me;return `<tr><td data-l="Usuario"><b>${esc(u.nombre||nombreDeEmail(u.email)||u.email)}</b><br><small class="status">${esc(u.email)}</small></td><td data-l="Rol"><select data-rol="${esc(u.email)}" aria-label="Rol de ${esc(u.email)}">${optRol(u.rol)}</select></td><td class="n">${yo?'<small class="status">Sos vos</small>':`<button type="button" class="sec sm" data-quitar="${esc(u.email)}">Quitar acceso</button>`}</td></tr>`}).join('')}</tbody></table></div>
- <form class="usr-add" id="usrAdd"><label class="f">Email<input type="email" id="uE" required placeholder="nombre@cimsaservicios.com" autocomplete="off"></label><label class="f">Nombre<input id="uN" placeholder="Opcional"></label><label class="f">Rol<select id="uR">${optRol('editor')}</select></label><button id="uGo">Agregar usuario</button></form>
- <p class="status">Para entrar, la persona además necesita una cuenta con ese email en Supabase (Authentication → Users → Invite user); con la invitación elige su contraseña.</p>`;
- box.querySelectorAll('select[data-rol]').forEach(sel=>sel.onchange=async()=>{const em=sel.dataset.rol,yo=em.toLowerCase()===me;
-  if(yo&&sel.value!=='admin'&&!confirm('Vas a dejar de ser administrador y no vas a poder volver atrás vos mismo. ¿Seguir?')){sel.value='admin';return}
-  sel.disabled=true;const{error}=await SB.from('usuarios_flota').update({rol:sel.value}).eq('email',em);
-  if(error){toast(errUsr(error));cargarUsuarios();return}toast('Rol actualizado');if(yo)location.reload();else sel.disabled=false});
- box.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=async()=>{const em=b.dataset.quitar;if(!confirm('¿Quitarle el acceso a '+em+'?'))return;
-  b.disabled=true;const{error}=await SB.from('usuarios_flota').delete().eq('email',em);toast(error?errUsr(error):'Acceso quitado');cargarUsuarios()});
- $('#usrAdd').onsubmit=async ev=>{ev.preventDefault();const em=$('#uE').value.trim().toLowerCase();if(!em)return;$('#uGo').disabled=true;
-  const{error}=await SB.from('usuarios_flota').insert({email:em,nombre:$('#uN').value.trim()||null,rol:$('#uR').value});
-  if(error){toast(errUsr(error));$('#uGo').disabled=false;return}toast('Usuario agregado');cargarUsuarios()}}
 
 /* ---------- historial de cambios (tabla auditoria: la completa la base de datos, desde la app solo se lee) ---------- */
 /* ---------- historial de cambios (tabla auditoria: la completa la base de datos, desde la app solo se lee) ---------- */
 /* La solapa Historial ya está en Preact (src/components/Historial.tsx). */
 const histCtx=()=>({campos:F,registros:S,vehiculo:veh,vName,pName,ccName});
-function vHistorial(m){let root=m.querySelector(':scope > #hroot');if(!root){m.innerHTML='<div id="hroot"></div>';root=m.firstChild}
+function vHistorial(m){let root=m.querySelector(':scope > [data-preact="historial"]');if(!root){m.innerHTML='<div id="hroot" data-preact="historial"></div>';root=m.firstChild}
  preactRender(h(Historial,{sb:SB,ctx:histCtx()}),root)}
-/** desmonta Preact antes de que otra vista reemplace el contenido */
-function soltarPreact(){const r=document.getElementById('hroot');if(r)preactRender(null,r)}
+/** desmonta las vistas Preact que no son la actual, antes de que otra vista reemplace el contenido */
+function soltarPreact(v){document.querySelectorAll('#main > [data-preact]').forEach(r=>{if(r.dataset.preact!==v)preactRender(null,r)})}
 const hAcc=a=>B(ACCION[a].nivel,ACCION[a].texto);
 const hDetalleHTML=hh=>{const{lineas,mas}=hDetalle(histCtx(),hh);if(lineas.length&&lineas[0].valor===undefined)return lineas.map(l=>`<b>${esc(l.campo)}:</b> ${esc(l.antes)} → ${esc(l.despues)}`).join('<br>');return lineas.map(l=>`${esc(l.campo)}: ${esc(l.valor)}`).join(' · ')+(mas?' …':'')};
 /* detalle de un movimiento como lista campo / valor (o antes → después) */
