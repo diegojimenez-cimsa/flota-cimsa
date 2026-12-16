@@ -82,6 +82,8 @@ export function createClient() {
   return {
     from: qb,
     async rpc(n, a) {
+      // como la base real, las consultas tardan un poco (deja ver carreras al arrancar)
+      await new Promise((r) => setTimeout(r, 40));
       if (n === 'es_usuario_flota') return { data: true, error: null };
       if (n === 'ultimos_ingresos') {
         if ((localStorage.getItem('e2e-rol') || 'admin') !== 'admin') return { data: [], error: null };
@@ -100,12 +102,22 @@ export function createClient() {
     },
     auth: {
       // localStorage 'e2e-sin-sesion' = '1' muestra la pantalla de ingreso; 'rec' la de nueva contraseña
-      onAuthStateChange(cb) { const m = localStorage.getItem('e2e-sin-sesion'); setTimeout(() => m === 'rec' ? cb('PASSWORD_RECOVERY', { user: { email: 'diego.jimenez@cimsaservicios.com' } }) : cb('INITIAL_SESSION', m ? null : { user: { email: 'diego.jimenez@cimsaservicios.com' } }), 0); },
+      onAuthStateChange(cb) { const m = localStorage.getItem('e2e-sin-sesion'); setTimeout(() => m === 'rec' ? cb('PASSWORD_RECOVERY', { user: { email: 'diego.jimenez@cimsaservicios.com' } }) : cb('INITIAL_SESSION', m ? null : { user: { email: 'diego.jimenez@cimsaservicios.com' } }), 0);
+        // como Supabase real: con sesión, enseguida llega otro aviso (SIGNED_IN) mientras la app todavía arranca
+        if (!m) setTimeout(() => cb('SIGNED_IN', { user: { email: 'diego.jimenez@cimsaservicios.com' } }), 1); },
       async signInWithPassword() { return { error: { message: 'Invalid login credentials' } }; },
       async resetPasswordForEmail() { return { error: null }; },
       signOut() {},
     },
-    channel() { const c = { on() { return c; }, subscribe(cb) { cb('SUBSCRIBED'); return c; } }; return c; },
+    // como realtime-js: el mismo nombre devuelve el mismo canal, y no se le pueden sumar callbacks después de subscribe()
+    channel(n: string) {
+      const k = 'realtime:' + n;
+      const C = ((window as any).__canales ||= {});
+      if (C[k]) return C[k];
+      let sus = false;
+      const c = { on() { if (sus) throw new Error(`cannot add \`postgres_changes\` callbacks for ${k} after \`subscribe()\`.`); return c; }, subscribe(cb) { sus = true; cb('SUBSCRIBED'); return c; } };
+      return (C[k] = c);
+    },
     // fotos en memoria; los links "temporales" son object URLs
     storage: { from() { return {
       async upload(path: string, blob: Blob) { FOTOS.set(path, URL.createObjectURL(blob)); return { error: null }; },

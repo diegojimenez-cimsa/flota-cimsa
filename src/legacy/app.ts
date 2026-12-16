@@ -529,7 +529,11 @@ function initPerfil(){const menu=$('#perfil'),btn=$('#avBtn');
   else{const r=btn.getBoundingClientRect();menu.style.left='auto';menu.style.bottom='auto';menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'}});
  menu.addEventListener('toggle',e=>{const ab=String(e.newState==='open');btn.setAttribute('aria-expanded',ab);$('#sideUsr')?.setAttribute('aria-expanded',ab)});
  addEventListener('resize',()=>{if(menu.matches(':popover-open'))menu.hidePopover()})}
-async function start(){if(started)return;
+/* Supabase puede avisar la sesión dos veces casi juntas; mientras el primer arranque espera el rol,
+   el segundo no tiene que armar otra conexión en vivo (daba «cannot add postgres_changes callbacks after subscribe()») */
+let arrancando=null;
+function start(){if(started)return Promise.resolve();return arrancando||=iniciar().finally(()=>{arrancando=null})}
+async function iniciar(){if(started)return;
  try{const{data:ok,error}=await SB.rpc('es_usuario_flota');if(!error&&ok===false){SBERR='Tu usuario ('+(USER?.email||'')+') no está habilitado para la flota. Pedí que lo agreguen a la tabla usuarios_flota en Supabase.';$('#status').textContent='Usuario no habilitado';render();return}}catch(e){}
  try{const{data:r,error:er}=await SB.rpc('rol_flota');ROL=!er&&ROLES[r]?r:'consulta'}catch(e){ROL='consulta'}canWrite=ROL!=='consulta';canDel=ROL==='admin';showRol();
  started=true;SBERR='';DB=makeDB(SB,t=>{$('#status').textContent=t});ASSETS=makeAssets(SB);$('#status').textContent='Cargando datos…';
