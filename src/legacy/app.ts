@@ -93,7 +93,7 @@ function cerrarSide(){document.body.classList.remove('side-abierta');$('#menuBtn
 function aplicarNav(m){try{localStorage.setItem('flota-nav',m)}catch(e){}document.body.classList.toggle('nav-lat',m==='lateral');cerrarSide()}
 document.body.classList.toggle('nav-lat',navModo()==='lateral');
 /* «entregar» (el circuito guiado) es parte de Entregas: no tiene ítem propio y marca Entregas como sección actual */
-function nav(){const cur=view()==='entregar'?'entregas':view();$('#nav').innerHTML=TABS.filter(([k])=>k!=='entregar').map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('');
+function nav(){const cur=view()==='entregar'?'entregas':view();$('#nav').innerHTML=TABS.filter(([k])=>k!=='entregar').map(([k,l])=>`<a href="#${k}" class="${k===cur?'on':''}">${l}</a>`).join('')+(USER?`<button type="button" class="nav-perfil" id="navPerfil" popovertarget="perfil" aria-haspopup="dialog" aria-expanded="${!!$('#perfil')?.matches(':popover-open')}"><span class="avatar" aria-hidden="true"><span class="av-ini">${iniciales(USER.email||'')}</span></span>Perfil</button>`:'');
  const lbl=Object.fromEntries(TABS),cnt={entregas:S.entregas.filter(e=>!e.fechaDev).length,desvios:S.desvios.filter(d=>d.estado!=='Cerrado').length};
  const em=USER?.email||'';
  $('#side').innerHTML=`<a class="side-brand" href="#inicio"><img src="/logo-cimsa-oscuro.png" alt="CIMSA" width="226" height="109"><span><small>Logística</small><b>Gestión de flota</b></span></a>
@@ -526,8 +526,8 @@ function initPerfil(){const menu=$('#perfil'),btn=$('#avBtn');
  const desdeSide=()=>document.body.classList.contains('nav-lat')&&(innerWidth>900||document.body.classList.contains('side-abierta'))&&$('#sideUsr');
  menu.addEventListener('beforetoggle',e=>{if(e.newState!=='open')return;const su=desdeSide();menu.classList.toggle('desde-side',!!su);
   if(su){const r=su.getBoundingClientRect();menu.style.top='auto';menu.style.right='auto';menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.bottom=(innerHeight-r.top+8)+'px'}
-  else{const r=btn.getBoundingClientRect();menu.style.left='auto';menu.style.bottom='auto';menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'}});
- menu.addEventListener('toggle',e=>{const ab=String(e.newState==='open');btn.setAttribute('aria-expanded',ab);$('#sideUsr')?.setAttribute('aria-expanded',ab)});
+  else{const np=$('#navPerfil'),r=(btn.offsetWidth||!np?btn:np).getBoundingClientRect();menu.style.left='auto';menu.style.bottom='auto';menu.style.top=(r.bottom+8)+'px';menu.style.right=Math.max(8,innerWidth-r.right)+'px'}});
+ menu.addEventListener('toggle',e=>{const ab=String(e.newState==='open');btn.setAttribute('aria-expanded',ab);$('#sideUsr')?.setAttribute('aria-expanded',ab);$('#navPerfil')?.setAttribute('aria-expanded',ab)});
  addEventListener('resize',()=>{if(menu.matches(':popover-open'))menu.hidePopover()})}
 /* Supabase puede avisar la sesión dos veces casi juntas; mientras el primer arranque espera el rol,
    el segundo no tiene que armar otra conexión en vivo (daba «cannot add postgres_changes callbacks after subscribe()») */

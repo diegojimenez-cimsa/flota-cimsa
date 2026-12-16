@@ -610,3 +610,11 @@ input.search::-webkit-search-cancel-button:hover{background:var(--ink)}
 @media(prefers-reduced-motion:reduce){.status.cargando .spin{animation-duration:2.4s}}
 /* en el celular el estado de arriba no se muestra: cada pantalla ya tiene su propio indicador de carga */
 @media(max-width:600px){.top .status{display:none}}
+/* celular con el menú arriba: el perfil pasa a ser la última solapa y se saca el avatar de la barra */
+.nav-perfil{display:none}
+@media(max-width:600px){
+ body:not(.nav-lat) #avBtn{display:none}
+ body:not(.nav-lat) .nav-perfil{flex:none;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font:inherit;font-weight:500;cursor:pointer;min-height:0}
+ body:not(.nav-lat) .nav-perfil[aria-expanded=true]{color:var(--ink);border-color:var(--brand)}
+ .nav-perfil .avatar{width:22px;height:22px;font-size:10px}
+}
