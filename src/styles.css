@@ -608,3 +608,5 @@ input.search::-webkit-search-cancel-button:hover{background:var(--ink)}
 .status.cargando .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--rule);border-top-color:var(--brand);border-right-color:var(--brand);animation:gira .75s cubic-bezier(.5,.15,.5,.85) infinite}
 .status .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.status.cargando .spin{animation-duration:2.4s}}
+/* en el celular el estado de arriba no se muestra: cada pantalla ya tiene su propio indicador de carga */
+@media(max-width:600px){.top .status{display:none}}
