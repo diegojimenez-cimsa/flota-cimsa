@@ -32,8 +32,8 @@ export const uid = (): string =>
 
 const T = 'flota_docs';
 
-/** onStatus recibe un texto para mostrar en la barra de estado. */
-export function makeDB(sb: SupabaseClient, onStatus: (t: string) => void = () => {}): DB {
+/** onStatus avisa si la conexión en vivo se está reconectando (true) o ya está bien (false). */
+export function makeDB(sb: SupabaseClient, onStatus: (reconectando: boolean) => void = () => {}): DB {
   const cache: Record<string, Map<string, Data>> = {};
   const loading: Record<string, Promise<void>> = {};
   const colL: Record<string, Listener<ColSnap>[]> = {};
@@ -118,13 +118,11 @@ export function makeDB(sb: SupabaseClient, onStatus: (t: string) => void = () =>
     })
     .subscribe((st: string) => {
       if (st === 'SUBSCRIBED') {
-        if (!first) {
-          // reconexión: se recargan las colecciones por si hubo cambios mientras tanto
-          Object.keys(cache).forEach((c) => load(c).catch(() => {}));
-          onStatus(''); // conectado: sin aviso
-        }
+        // reconexión: se recargan las colecciones por si hubo cambios mientras tanto
+        if (!first) Object.keys(cache).forEach((c) => load(c).catch(() => {}));
         first = false;
-      } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') onStatus('Sin conexión en tiempo real · reconectando…');
+        onStatus(false); // siempre se limpia, aunque el primer intento haya fallado
+      } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') onStatus(true);
     });
 
   const clean = (o: Data): Data => JSON.parse(JSON.stringify(o));

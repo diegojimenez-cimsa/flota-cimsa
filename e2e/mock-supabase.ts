@@ -115,7 +115,13 @@ export function createClient() {
       const C = ((window as any).__canales ||= {});
       if (C[k]) return C[k];
       let sus = false;
-      const c = { on() { if (sus) throw new Error(`cannot add \`postgres_changes\` callbacks for ${k} after \`subscribe()\`.`); return c; }, subscribe(cb) { sus = true; cb('SUBSCRIBED'); return c; } };
+      const c = { on() { if (sus) throw new Error(`cannot add \`postgres_changes\` callbacks for ${k} after \`subscribe()\`.`); return c; }, subscribe(cb) {
+        sus = true;
+        // localStorage 'e2e-rt' = 'breve' (falla y conecta a los 0,5 s) o 'larga' (conecta a los 5 s)
+        const rt = localStorage.getItem('e2e-rt');
+        if (rt) { cb('CHANNEL_ERROR'); setTimeout(() => cb('SUBSCRIBED'), rt === 'larga' ? 5000 : 500); } else cb('SUBSCRIBED');
+        return c;
+      } };
       return (C[k] = c);
     },
     // fotos en memoria; los links "temporales" son object URLs

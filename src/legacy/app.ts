@@ -532,14 +532,22 @@ function initPerfil(){const menu=$('#perfil'),btn=$('#avBtn');
 /* Supabase puede avisar la sesión dos veces casi juntas; mientras el primer arranque espera el rol,
    el segundo no tiene que armar otra conexión en vivo (daba «cannot add postgres_changes callbacks after subscribe()») */
 let arrancando=null;
+/* Estado global arriba a la derecha: mientras carga o reconecta, solo un spinner naranja (el detalle va en el title).
+   Una falla breve de la conexión en vivo al entrar no se muestra: el spinner aparece si dura más de 2 s. */
+const EST={datos:false,rt:false,lento:false,txt:''};let estT=0;
+function pintarEstado(){const el=$('#status');if(!el)return;const busy=EST.datos||EST.rt;el.classList.toggle('cargando',busy);
+ if(busy){const t=EST.rt?'Reconectando con la base de datos…':EST.lento?'La base de datos tarda en responder…':'Cargando datos…';el.innerHTML='<span class="spin" aria-hidden="true"></span><span class="sr">'+t+'</span>';el.title=t}
+ else{el.textContent=EST.txt;el.removeAttribute('title')}}
+function estado(p){Object.assign(EST,p);pintarEstado()}
+function reconectando(on){clearTimeout(estT);if(on)estT=setTimeout(()=>estado({rt:true}),2000);else estado({rt:false})}
 function start(){if(started)return Promise.resolve();return arrancando||=iniciar().finally(()=>{arrancando=null})}
 async function iniciar(){if(started)return;
- try{const{data:ok,error}=await SB.rpc('es_usuario_flota');if(!error&&ok===false){SBERR='Tu usuario ('+(USER?.email||'')+') no está habilitado para la flota. Pedí que lo agreguen a la tabla usuarios_flota en Supabase.';$('#status').textContent='Usuario no habilitado';render();return}}catch(e){}
+ try{const{data:ok,error}=await SB.rpc('es_usuario_flota');if(!error&&ok===false){SBERR='Tu usuario ('+(USER?.email||'')+') no está habilitado para la flota. Pedí que lo agreguen a la tabla usuarios_flota en Supabase.';estado({datos:false,txt:'Usuario no habilitado'});render();return}}catch(e){}
  try{const{data:r,error:er}=await SB.rpc('rol_flota');ROL=!er&&ROLES[r]?r:'consulta'}catch(e){ROL='consulta'}canWrite=ROL!=='consulta';canDel=ROL==='admin';showRol();
- started=true;SBERR='';DB=makeDB(SB,t=>{$('#status').textContent=t});ASSETS=makeAssets(SB);$('#status').textContent='Cargando datos…';
- const timer=setTimeout(()=>{if(loaded<COLS.length)$('#status').textContent='La base de datos tarda en responder…'},10000);
+ started=true;SBERR='';DB=makeDB(SB,reconectando);ASSETS=makeAssets(SB);estado({datos:true,txt:''});
+ const timer=setTimeout(()=>{if(loaded<COLS.length)estado({lento:true})},10000);
  const seen=new Set();
- for(const c of COLS)DB.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));if(!seen.has(c)){seen.add(c);loaded++}if(loaded>=COLS.length){clearTimeout(timer);$('#status').textContent=canWrite?'':'Solo lectura'}refresh()},e=>{$('#status').textContent='Error de conexión: '+(e.message||e.code)});
+ for(const c of COLS)DB.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()}));if(!seen.has(c)){seen.add(c);loaded++}if(loaded>=COLS.length){clearTimeout(timer);estado({datos:false,lento:false,txt:canWrite?'':'Solo lectura'})}refresh()},e=>{estado({datos:false,txt:'Error al cargar los datos'});console.error(e)});
  DB.doc('config/general').onSnapshot(s=>{CFG=s.exists?s.data():{};refresh()},()=>{});
  DB.doc('config/dolar').onSnapshot(s=>{DOL=s.exists?s.data():{};refresh()},()=>{});
  DB.doc('config/cecos').onSnapshot(s=>{CECOS=s.exists?(s.data().list||[]).map(k=>[String(k.cc),k.nombre||'']):[];refresh()},()=>{});
@@ -552,7 +560,7 @@ addEventListener('hashchange',render);
   if(ev==='SIGNED_OUT'){location.hash='';location.reload();return}
   USER=session?.user||null;showWho();
   if(ev==='PASSWORD_RECOVERY'){AUTHMODE='recovery';render();return}
-  if(!USER){AUTHMODE='login';$('#status').textContent='Ingresá con tu usuario';render();return}
+  if(!USER){AUTHMODE='login';estado({datos:false,txt:''});render();return}
   if(AUTHMODE==='recovery')return;
   if(AUTHMODE==='login'){AUTHMODE='';render()}
   start()},0))}
